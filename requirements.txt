@@ -1,0 +1,6 @@
+faster-whisper>=1.0
+av<17                 # av 17+ làm hỏng chế độ --file của faster-whisper 1.2
+sounddevice>=0.4
+noisereduce>=3.0
+scipy
+numpy
