@@ -1,0 +1,11 @@
+{
+  "understood": true,
+  "reply": "I will walk forward 0.5 meters.",
+  "actions": [
+    {
+      "type": "walk",
+      "direction": "forward",
+      "distance_m": 0.5
+    }
+  ]
+}

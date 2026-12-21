@@ -1,0 +1,165 @@
+[
+  {
+    "command": "đi thẳng 0.5 mét rồi quay trái",
+    "plan": {
+      "understood": true,
+      "reply": "Đi thẳng 0.5 mét rồi quay trái 90 độ.",
+      "actions": [
+        {
+          "type": "walk",
+          "direction": "forward",
+          "distance_m": 0.5
+        },
+        {
+          "type": "turn",
+          "direction": "left",
+          "degrees": 90
+        }
+      ]
+    }
+  },
+  {
+    "command": "walk forward 3 seconds",
+    "plan": {
+      "understood": true,
+      "reply": "Walking forward for 3 seconds.",
+      "actions": [
+        {
+          "type": "walk",
+          "direction": "forward",
+          "duration_s": 3
+        }
+      ]
+    }
+  },
+  {
+    "command": "lùi lại 0.1 mét",
+    "plan": {
+      "understood": true,
+      "reply": "Lùi lại 0.1 mét.",
+      "actions": [
+        {
+          "type": "walk",
+          "direction": "backward",
+          "distance_m": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "command": "quay phải 180 độ",
+    "plan": {
+      "understood": true,
+      "reply": "Quay phải 180 độ.",
+      "actions": [
+        {
+          "type": "turn",
+          "direction": "right",
+          "degrees": 180
+        }
+      ]
+    }
+  },
+  {
+    "command": "quay một vòng",
+    "plan": {
+      "understood": true,
+      "reply": "Quay một vòng tròn.",
+      "actions": [
+        {
+          "type": "turn",
+          "direction": "left",
+          "degrees": 360
+        }
+      ]
+    }
+  },
+  {
+    "command": "nhìn sang trái",
+    "plan": {
+      "understood": true,
+      "reply": "Nhìn sang trái.",
+      "actions": [
+        {
+          "type": "look",
+          "yaw_deg": 20,
+          "pitch_deg": 0
+        }
+      ]
+    }
+  },
+  {
+    "command": "ngẩng đầu lên",
+    "plan": {
+      "understood": true,
+      "reply": "Ngẩng đầu lên.",
+      "actions": [
+        {
+          "type": "look",
+          "yaw_deg": 0,
+          "pitch_deg": 20
+        }
+      ]
+    }
+  },
+  {
+    "command": "đi thẳng 0.4 mét, nhìn sang phải, đợi 2 giây rồi dừng lại",
+    "plan": {
+      "understood": true,
+      "reply": "Đi thẳng, nhìn phải, đợi rồi dừng.",
+      "actions": [
+        {
+          "type": "walk",
+          "direction": "forward",
+          "distance_m": 0.4
+        },
+        {
+          "type": "look",
+          "yaw_deg": -20,
+          "pitch_deg": 0
+        },
+        {
+          "type": "wait",
+          "duration_s": 2
+        },
+        {
+          "type": "stop"
+        }
+      ]
+    }
+  },
+  {
+    "command": "dừng lại",
+    "plan": {
+      "understood": true,
+      "reply": "Dừng lại.",
+      "actions": [
+        {
+          "type": "stop"
+        }
+      ]
+    }
+  },
+  {
+    "command": "walk forward 100 meters",
+    "plan": {
+      "understood": true,
+      "reply": "I can only walk 0.8 m at a time, so I'll walk 0.8 m.",
+      "actions": [
+        {
+          "type": "walk",
+          "direction": "forward",
+          "distance_m": 0.8
+        }
+      ]
+    }
+  },
+  {
+    "command": "bay lên mặt trăng",
+    "plan": {
+      "understood": false,
+      "reply": "Mình là con vịt biết đi, không bay được.",
+      "actions": []
+    }
+  }
+]

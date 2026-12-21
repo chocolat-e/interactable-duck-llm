@@ -1,0 +1,3 @@
+{"command": "quay bên phải 180 độ", "plan": {"understood": true, "reply": "Please specify the direction as 'left' or 'right' and the degrees to turn.", "actions": []}}
+{"command": "quay phải 180 độ", "plan": {"understood": true, "reply": "Okay, I will turn right by 180 degrees.", "actions": [{"type": "turn", "direction": "right", "degrees": 180.0}]}}
+{"command": "đi thẳng 0.5 mét", "plan": {"understood": true, "reply": "I will walk forward 0.5 meters.", "actions": [{"type": "walk", "direction": "forward", "distance_m": 0.5}]}}
