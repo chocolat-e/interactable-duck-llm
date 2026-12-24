@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 .vscode/
 models/
+.venv/
+venv/
+.env
+/action.json
+/plans_log.jsonl
+.duck-plan-*

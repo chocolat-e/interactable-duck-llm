@@ -63,3 +63,8 @@ text = result["text"]           # đưa vào LLM
 1. Thu khoảng 20 câu lệnh mẫu (`.wav`) bằng giọng các thành viên, cả lúc phòng yên tĩnh và lúc ồn.
 2. Chạy `--file` trên từng câu, ghi lại tỉ lệ đúng và thời gian xử lý để đưa vào báo cáo.
 3. Thống nhất với Người 2 danh sách lệnh, rồi cập nhật `initial_prompt`.
+
+
+## Tích hợp LLM / Action JSON
+
+Xem [LLM_INTEGRATION.md](LLM_INTEGRATION.md) để chạy pipeline Speech -> Text -> Ollama -> DuckPlan JSON.
