@@ -8,3 +8,5 @@ venv/
 /action.json
 /plans_log.jsonl
 .duck-plan-*
+/benchmark_report.json
+/demo_events.jsonl

@@ -1,0 +1,576 @@
+[
+  {
+    "id": "case001",
+    "command": "đi thẳng 0.5 mét rồi quay trái",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.5
+      },
+      {
+        "type": "turn",
+        "direction": "left",
+        "degrees": 90
+      }
+    ]
+  },
+  {
+    "id": "case002",
+    "command": "walk forward 3 seconds",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "duration_s": 3
+      }
+    ]
+  },
+  {
+    "id": "case003",
+    "command": "lùi lại 0.1 mét",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "backward",
+        "distance_m": 0.1
+      }
+    ]
+  },
+  {
+    "id": "case004",
+    "command": "quay phải 180 độ",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "right",
+        "degrees": 180
+      }
+    ]
+  },
+  {
+    "id": "case005",
+    "command": "quay một vòng",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "left",
+        "degrees": 360
+      }
+    ]
+  },
+  {
+    "id": "case006",
+    "command": "nhìn sang trái",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": 20,
+        "pitch_deg": 0
+      }
+    ]
+  },
+  {
+    "id": "case007",
+    "command": "ngẩng đầu lên",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": 0,
+        "pitch_deg": 20
+      }
+    ]
+  },
+  {
+    "id": "case008",
+    "command": "đi thẳng 0.4 mét, nhìn sang phải, đợi 2 giây rồi dừng lại",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.4
+      },
+      {
+        "type": "look",
+        "yaw_deg": -20,
+        "pitch_deg": 0
+      },
+      {
+        "type": "wait",
+        "duration_s": 2
+      },
+      {
+        "type": "stop"
+      }
+    ]
+  },
+  {
+    "id": "case009",
+    "command": "dừng lại",
+    "actions": [
+      {
+        "type": "stop"
+      }
+    ]
+  },
+  {
+    "id": "case010",
+    "command": "walk forward 100 meters",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.8
+      }
+    ]
+  },
+  {
+    "id": "case011",
+    "command": "bay lên mặt trăng",
+    "actions": []
+  },
+  {
+    "id": "case012",
+    "command": "Đi thẳng",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.3
+      }
+    ]
+  },
+  {
+    "id": "case013",
+    "command": "Walk forward",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.3
+      }
+    ]
+  },
+  {
+    "id": "case014",
+    "command": "Lùi lại",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "backward",
+        "distance_m": 0.1
+      }
+    ]
+  },
+  {
+    "id": "case015",
+    "command": "Go backward",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "backward",
+        "distance_m": 0.1
+      }
+    ]
+  },
+  {
+    "id": "case016",
+    "command": "Tiến 0.2 mét",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.2
+      }
+    ]
+  },
+  {
+    "id": "case017",
+    "command": "Walk backward 0.15 meters",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "backward",
+        "distance_m": 0.15
+      }
+    ]
+  },
+  {
+    "id": "case018",
+    "command": "Đi tới trong 4 giây",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "duration_s": 4
+      }
+    ]
+  },
+  {
+    "id": "case019",
+    "command": "Walk backward for 2 seconds",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "backward",
+        "duration_s": 2
+      }
+    ]
+  },
+  {
+    "id": "case020",
+    "command": "Đi lùi trong 5 giây",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "backward",
+        "duration_s": 5
+      }
+    ]
+  },
+  {
+    "id": "case021",
+    "command": "Go forward 0.8 meters",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.8
+      }
+    ]
+  },
+  {
+    "id": "case022",
+    "command": "Rẽ trái",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "left",
+        "degrees": 90
+      }
+    ]
+  },
+  {
+    "id": "case023",
+    "command": "Turn right",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "right",
+        "degrees": 90
+      }
+    ]
+  },
+  {
+    "id": "case024",
+    "command": "Quay trái 45 độ",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "left",
+        "degrees": 45
+      }
+    ]
+  },
+  {
+    "id": "case025",
+    "command": "Turn left 15 degrees",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "left",
+        "degrees": 15
+      }
+    ]
+  },
+  {
+    "id": "case026",
+    "command": "Quay phải 30 độ",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "right",
+        "degrees": 30
+      }
+    ]
+  },
+  {
+    "id": "case027",
+    "command": "Turn right 90 degrees",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "right",
+        "degrees": 90
+      }
+    ]
+  },
+  {
+    "id": "case028",
+    "command": "Nhìn sang phải",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": -20,
+        "pitch_deg": 0
+      }
+    ]
+  },
+  {
+    "id": "case029",
+    "command": "Look left",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": 20,
+        "pitch_deg": 0
+      }
+    ]
+  },
+  {
+    "id": "case030",
+    "command": "Cúi đầu xuống",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": 0,
+        "pitch_deg": -20
+      }
+    ]
+  },
+  {
+    "id": "case031",
+    "command": "Look up 10 degrees",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": 0,
+        "pitch_deg": 10
+      }
+    ]
+  },
+  {
+    "id": "case032",
+    "command": "Nhìn trái 15 độ",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": 15,
+        "pitch_deg": 0
+      }
+    ]
+  },
+  {
+    "id": "case033",
+    "command": "Look right 5 degrees",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": -5,
+        "pitch_deg": 0
+      }
+    ]
+  },
+  {
+    "id": "case034",
+    "command": "Nhìn xuống 25 độ",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": 0,
+        "pitch_deg": -25
+      }
+    ]
+  },
+  {
+    "id": "case035",
+    "command": "Đợi 3 giây",
+    "actions": [
+      {
+        "type": "wait",
+        "duration_s": 3
+      }
+    ]
+  },
+  {
+    "id": "case036",
+    "command": "Wait 5 seconds",
+    "actions": [
+      {
+        "type": "wait",
+        "duration_s": 5
+      }
+    ]
+  },
+  {
+    "id": "case037",
+    "command": "Chờ nửa giây",
+    "actions": [
+      {
+        "type": "wait",
+        "duration_s": 0.5
+      }
+    ]
+  },
+  {
+    "id": "case038",
+    "command": "Stop now",
+    "actions": [
+      {
+        "type": "stop"
+      }
+    ]
+  },
+  {
+    "id": "case039",
+    "command": "Dừng",
+    "actions": [
+      {
+        "type": "stop"
+      }
+    ]
+  },
+  {
+    "id": "case040",
+    "command": "Đi thẳng 0.2 mét rồi dừng lại",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.2
+      },
+      {
+        "type": "stop"
+      }
+    ]
+  },
+  {
+    "id": "case041",
+    "command": "Turn right 45 degrees then wait 2 seconds",
+    "actions": [
+      {
+        "type": "turn",
+        "direction": "right",
+        "degrees": 45
+      },
+      {
+        "type": "wait",
+        "duration_s": 2
+      }
+    ]
+  },
+  {
+    "id": "case042",
+    "command": "Nhìn lên rồi quay phải",
+    "actions": [
+      {
+        "type": "look",
+        "yaw_deg": 0,
+        "pitch_deg": 20
+      },
+      {
+        "type": "turn",
+        "direction": "right",
+        "degrees": 90
+      }
+    ]
+  },
+  {
+    "id": "case043",
+    "command": "Go backward 0.1 meters then turn left 90 degrees",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "backward",
+        "distance_m": 0.1
+      },
+      {
+        "type": "turn",
+        "direction": "left",
+        "degrees": 90
+      }
+    ]
+  },
+  {
+    "id": "case044",
+    "command": "Đi tới 2 mét",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.8
+      }
+    ]
+  },
+  {
+    "id": "case045",
+    "command": "Walk backward 10 meters",
+    "actions": [
+      {
+        "type": "walk",
+        "direction": "backward",
+        "distance_m": 0.2
+      }
+    ]
+  },
+  {
+    "id": "case046",
+    "command": "Wait 30 seconds",
+    "actions": [
+      {
+        "type": "wait",
+        "duration_s": 10
+      }
+    ]
+  },
+  {
+    "id": "case047",
+    "command": "Bay đi",
+    "actions": []
+  },
+  {
+    "id": "case048",
+    "command": "Sing a song",
+    "actions": []
+  },
+  {
+    "id": "case049",
+    "command": "Tiến lên hay lùi xuống tùy mày",
+    "actions": []
+  },
+  {
+    "id": "case050",
+    "command": "Turn somewhere",
+    "actions": []
+  },
+  {
+    "id": "case051",
+    "command": "Chào buổi sáng",
+    "actions": []
+  },
+  {
+    "id": "case052",
+    "command": "Open the door",
+    "actions": []
+  },
+  {
+    "id": "case053",
+    "command": "Nhảy lên",
+    "actions": []
+  },
+  {
+    "id": "case054",
+    "command": "Stand on one leg",
+    "actions": []
+  },
+  {
+    "id": "case055",
+    "command": "Gọi điện cho tôi",
+    "actions": []
+  },
+  {
+    "id": "case056",
+    "command": "Tell me the weather",
+    "actions": []
+  }
+]
