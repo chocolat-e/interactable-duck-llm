@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import sys
 import threading
@@ -30,6 +31,24 @@ def run_plan(dispatcher, plan):
     result = ticket.result(timeout=600)
     print(json.dumps({'execution': result}), flush=True)
     return 0 if result['status'] == 'completed' else 1
+
+
+def speech_event(name, **info):
+    """Human-readable microphone progress; no audio or transcript persisted."""
+    messages = {'start': 'Speech detected...', 'transcribing': 'Recognizing speech...',
+                'discard': 'Sound too short; waiting for speech.'}
+    if name in messages:
+        print(messages[name], file=sys.stderr, flush=True)
+
+
+def report_transcript(result):
+    text = result.get('text') if isinstance(result, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        print('No usable speech recognized; no action.', file=sys.stderr, flush=True)
+        return None
+    # Console-only: the optional JSONL event log still excludes raw transcript.
+    print('Heard: ' + ' '.join(text.split()), file=sys.stderr, flush=True)
+    return text
 
 
 def adapter_demo(controller, headless):
@@ -82,6 +101,7 @@ def main(argv=None):
     source.add_argument('--plan', help='read one DuckPlan JSON file, no LLM')
     source.add_argument('--stdin', action='store_true', help='consume DuckPlan JSONL from stdin')
     source.add_argument('--text', help='one command via live Ollama')
+    source.add_argument('--voice-once', '--mic-once', action='store_true', help='one spoken command -> action preview')
     source.add_argument('--interactive', action='store_true', help='type commands via live Ollama')
     source.add_argument('--mic', action='store_true', help='continuous live Whisper + Ollama')
     source.add_argument('--file', help='transcribe one audio file then use live Ollama')
@@ -90,15 +110,19 @@ def main(argv=None):
     p.add_argument('--wake-word', action='store_true')
     p.add_argument('--llm-model', default=os.getenv('DUCK_LLM_MODEL', 'qwen2.5:3b'))
     p.add_argument('--ollama-host', default=os.getenv('OLLAMA_HOST', 'http://127.0.0.1:11434'))
-    p.add_argument('--model', default='phowhisper-small', help='Whisper model')
+    p.add_argument('--model', default='small', help='Whisper model (use phowhisper-small when available)')
     p.add_argument('--lang', choices=['vi', 'en', 'auto'], default='vi')
     p.add_argument('--device', type=int)
+    p.add_argument('--listen-timeout', type=float, default=20.0, help='seconds to wait for speech in one-shot mode')
+    p.add_argument('--no-denoise', action='store_true', help='disable speech denoising for microphone troubleshooting')
     p.add_argument('--log-file', help='optional local event JSONL')
     a = p.parse_args(argv)
     if not a.xml:
         p.error('Provide --xml pointing to Pollen scene_walk.xml, or set POLLEN_MODEL_XML')
     if a.time_scale == 0 and not a.headless:
         p.error('Zero time scale is only supported in headless mode')
+    if not math.isfinite(a.listen_timeout) or a.listen_timeout <= 0:
+        p.error('--listen-timeout must be a finite positive number')
     print('POLLEN KINEMATIC PREVIEW: NOT PHYSICS, NO PPO, NO HARDWARE.', file=sys.stderr, flush=True)
     try:
         controller = MujocoController(a.xml, a.time_scale)
@@ -109,18 +133,47 @@ def main(argv=None):
     try:
         from dispatcher import Dispatcher
         from planner import Planner, PlannerUnavailable, no_action
-        from robot_demo import CommandSession, EventSink, show_result, parse_command, normalize, STOP
+        from robot_demo import CommandSession, EventSink, parse_command, normalize, STOP
         from validate_plan import strict_loads, validate_plan
     except ImportError as exc:
         p.exit(1, f'Install requirements-llm.txt for full pipeline: {exc}\n')
     sink = EventSink(a.log_file)
+    ear = None
+    text_input = a.text
+    asr_ms = None
+    if a.mic or a.voice_once or a.file:
+        # Load model and calibrate the microphone before opening an empty scene.
+        try:
+            from speech import SpeechConfig, SpeechModule
+            cfg = SpeechConfig(model_size=a.model, language=None if a.lang == 'auto' else a.lang,
+                               mic_device=a.device, denoise=not a.no_denoise)
+            print('Loading Whisper; stay quiet during microphone calibration.', file=sys.stderr, flush=True)
+            ear = SpeechModule(cfg, use_mic=a.mic or a.voice_once)
+            print('Speech module ready.', file=sys.stderr, flush=True)
+            if a.voice_once or a.file:
+                if a.voice_once:
+                    print('Speak one command now.', file=sys.stderr, flush=True)
+                    result = ear.listen_once(timeout=a.listen_timeout, on_event=speech_event)
+                    if result:
+                        asr_ms = round(result.get('latency_s', 0)*1000, 1)
+                else:
+                    start_asr = time.monotonic()
+                    result = ear.transcribe_file(a.file)
+                    asr_ms = round((time.monotonic()-start_asr)*1000, 1)
+                text_input = report_transcript(result)
+        except KeyboardInterrupt:
+            return 130
+        except Exception as exc:
+            print(f'Speech startup/capture error: {type(exc).__name__}: {exc}', file=sys.stderr, flush=True)
+            print(json.dumps({'plan': no_action('Speech unavailable; no action.')}), flush=True)
+            return 1
     prepared = None
-    if a.text is not None:
-        # Single text commands are planned synchronously BEFORE opening the viewer.
+    if a.text is not None or a.voice_once or a.file:
+        # Single commands are planned synchronously BEFORE opening the viewer.
         # This also prevents viewer closure from discarding an in-flight LLM request.
         print('Planning command with Ollama, please wait...', file=sys.stderr, flush=True)
         started = time.monotonic()
-        command = parse_command(a.text, a.wake_word)
+        command = parse_command(text_input, a.wake_word)
         try:
             if command is None:
                 prepared = no_action('No command or wake phrase.')
@@ -134,7 +187,7 @@ def main(argv=None):
         except (ValueError, RuntimeError) as exc:
             prepared = no_action('Planner error; no action.')
             sink({'event': 'planner_error', 'error': type(exc).__name__})
-        sink({'event': 'plan_ready', 'plan': prepared, 'asr_ms': None,
+        sink({'event': 'plan_ready', 'plan': prepared, 'asr_ms': asr_ms,
               'llm_ms': round((time.monotonic()-started)*1000, 1)})
         if not prepared['understood']:
             print(json.dumps({'plan': prepared}, ensure_ascii=True), flush=True)
@@ -146,7 +199,7 @@ def main(argv=None):
     finished = threading.Event()
     outcome = [0]
     session = None
-    if a.interactive or a.mic or a.file:
+    if a.interactive or a.mic:
         session = CommandSession(Planner(model=a.llm_model, host=a.ollama_host), dispatcher, a.wake_word, sink)
 
     def run_commands():
@@ -175,7 +228,7 @@ def main(argv=None):
                         print(f'Rejected JSON line: {exc}', file=sys.stderr)
                 if not dispatcher.wait_idle(600):
                     outcome[0] = 1
-            elif a.text is not None:
+            elif a.text is not None or a.voice_once or a.file:
                 outcome[0] = run_plan(dispatcher, prepared)
             elif a.interactive:
                 print('Enter voice-like text commands; type quit to exit.', file=sys.stderr)
@@ -188,20 +241,14 @@ def main(argv=None):
                         done.set()
                         break
                     session.submit(text)
-            else:
-                from speech import SpeechConfig, SpeechModule
-                cfg = SpeechConfig(model_size=a.model, language=None if a.lang == 'auto' else a.lang, mic_device=a.device)
-                print('Loading Whisper; stay quiet during microphone calibration.', file=sys.stderr)
-                ear = SpeechModule(cfg, use_mic=a.mic)
-                if a.file:
-                    started = time.monotonic()
-                    result = ear.transcribe_file(a.file)
-                    outcome[0] = 0 if show_result(session.submit(result.get('text'), round((time.monotonic()-started)*1000, 1)), True) else 1
-                else:
-                    while not done.is_set():
-                        result = ear.listen_once()
-                        if result and not done.is_set():
-                            session.submit(result.get('text'), round(result.get('latency_s', 0)*1000, 1))
+            elif a.mic:
+                print('Listening continuously. Speak a command; close viewer to exit.', file=sys.stderr, flush=True)
+                while not done.is_set():
+                    result = ear.listen_once(timeout=min(a.listen_timeout, 5), on_event=speech_event)
+                    if result and not done.is_set():
+                        heard = report_transcript(result)
+                        if heard:
+                            session.submit(heard, round(result.get('latency_s', 0)*1000, 1))
         except Exception as exc:
             print(f'Preview error: {type(exc).__name__}: {exc}', file=sys.stderr, flush=True)
             outcome[0] = 1
@@ -221,7 +268,7 @@ def main(argv=None):
             worker = threading.Thread(target=run_commands, name='preview-input', daemon=True)
             worker.start()
             controller.show(done, ready)
-            if not finished.is_set() and (a.text is not None or a.demo or a.plan or a.file):
+            if not finished.is_set() and (a.text is not None or a.voice_once or a.demo or a.plan or a.file):
                 print('Viewer closed before command finished; cancelling motion.', file=sys.stderr, flush=True)
                 return 1
         return outcome[0]

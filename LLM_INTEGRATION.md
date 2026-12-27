@@ -274,3 +274,41 @@ with Ollama` before opening the viewer. A validated plan must be ready first;
 the motion worker starts only after the viewer's initial frame has synced.
 If the viewer closes early, the preview cancels and returns a failure status.
 Once a plan finishes successfully, the viewer stays open until you close it.
+
+### Voice-to-action demo
+
+`pollen_demo.py` now provides one-shot microphone input and continuous voice
+input using the same DuckPlan contract, validator and controller. It defaults
+to the downloadable multilingual Whisper `small` model for easier setup;
+explicitly pass `--model phowhisper-small` if the local Vietnamese model has
+been prepared. The original `main.py` / `action_pipeline.py` defaults remain
+unchanged. To put Hugging Face downloads on a larger drive (Windows):
+
+```powershell
+$env:HF_HOME = 'D:\HuggingFace'
+uv pip install --python $python -r requirements.txt -r requirements-llm.txt
+
+# Check microphone IDs if the default input device is wrong
+& $python main.py --list-devices
+
+# Speak one command when prompted. Plan is ready before the viewer opens.
+& $python pollen_demo.py --voice-once --lang vi --wake-word
+
+# Continuous command/stop processing; close viewer to exit
+& $python pollen_demo.py --mic --lang vi --wake-word
+
+# Optional specific microphone and longer one-shot timeout
+& $python pollen_demo.py --voice-once --device 1 --listen-timeout 30
+
+# Diagnose silence/noise using raw audio without denoising
+& $python pollen_demo.py --voice-once --no-denoise
+```
+
+Status in the terminal shows speech detection, recognition, `Heard: ...`,
+the validated DuckPlan and execution events with ASR/LLM timings. Raw
+transcripts are displayed in the console only, not saved to the event log.
+One-shot silence, empty ASR output or an unsupported plan never moves the
+model. Continuous mode uses bounded microphone waits and a separate planner
+worker so an exact stop command can cancel active motion and stale LLM output
+after recognition. This remains a kinematic simulation; the real microphone
+and live ASR still need testing on the user's machine.
