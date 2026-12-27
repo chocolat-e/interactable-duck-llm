@@ -71,10 +71,10 @@ class MujocoController:
             self._generation += 1
 
     def _heading(self, qpos):
-        # Pollen scene_walk STAND camera faces local -X, not +X.
+        # Pollen locomotion uses body +X; the exported camera frame is not a heading reference.
         q = qpos[self.base+3:self.base+7]
         forward = self.np.zeros(3)
-        self.mj.mju_rotVecQuat(forward, self.np.array([-1.0, 0.0, 0.0]), q)
+        self.mj.mju_rotVecQuat(forward, self.np.array([1.0, 0.0, 0.0]), q)
         forward[2] = 0
         norm = self.np.linalg.norm(forward)
         if norm < 1e-8:
@@ -90,7 +90,7 @@ class MujocoController:
             target = start.copy()
             for j, address, degrees in zip((self.head_yaw, self.head_pitch), self.head,
                                            (action['yaw_deg'], action['pitch_deg'])):
-                # Verified on Pollen: positive yaw=left, positive pitch=up.
+                # Pollen infer_policy.py keyboard convention: positive yaw=left, pitch=up.
                 target[address] = self._bounded(j, self.stand[address] + math.radians(degrees))
             return self.LOOK_TIME, lambda p: start + (target-start)*(p*p*(3-2*p))
         if kind == 'walk':

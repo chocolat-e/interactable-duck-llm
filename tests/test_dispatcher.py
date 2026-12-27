@@ -4,6 +4,7 @@ import unittest
 from benchmark import evaluate, load_cases, metrics
 from dispatcher import Dispatcher, MockController
 from robot_demo import CommandSession, FixturePlanner, parse_command
+from planner import PlannerUnavailable
 
 
 def plan(*actions):
@@ -98,6 +99,24 @@ class SessionTests(unittest.TestCase):
         planned, ticket = session.submit('đi thẳng 0.5 mét rồi quay trái').result(2)
         self.assertEqual(len(planned['actions']), 2)
         self.assertEqual(ticket.result(2)['completed_actions'], 2)
+
+
+class PlannerErrorTests(unittest.TestCase):
+    def test_unavailable_planner_returns_diagnostic_and_no_motion(self):
+        class Unavailable:
+            history = []
+            def plan(self, text):
+                raise PlannerUnavailable("Cannot connect to Ollama")
+        controller = MockController(0)
+        dispatcher = Dispatcher(controller)
+        session = CommandSession(Unavailable(), dispatcher)
+        self.addCleanup(dispatcher.close)
+        self.addCleanup(session.close)
+        result, ticket = session.submit("walk forward").result(2)
+        self.assertEqual(result["actions"], [])
+        self.assertIn("Cannot connect", result["reply"])
+        self.assertIsNone(ticket)
+        self.assertFalse(controller.started.is_set())
 
 
 class BenchmarkTests(unittest.TestCase):

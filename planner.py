@@ -68,8 +68,20 @@ class Planner:
                                  options={"temperature": 0}, stream=False)
             return response["message"]["content"]
         except Exception as exc:
-            # No network details or credentials exposed to stdout.
-            raise PlannerUnavailable("Ollama unavailable; check server and model") from exc
+            # Report a safe error category, never raw connection URLs or credentials.
+            status = getattr(exc, "status_code", None)
+            name = type(exc).__name__.lower()
+            if status == 404:
+                detail = "Ollama model/API not found; run ollama list and pull the configured model"
+            elif isinstance(status, int):
+                detail = f"Ollama HTTP {status}; check the server and configured model"
+            elif "timeout" in name or isinstance(exc, TimeoutError):
+                detail = "Ollama request timed out; check server and model load"
+            elif "connect" in name or isinstance(exc, OSError):
+                detail = "Cannot connect to Ollama; start the local server and check port 11434"
+            else:
+                detail = f"Ollama response failed ({type(exc).__name__}); check the server and model"
+            raise PlannerUnavailable(detail) from exc
 
     def _remember(self, text, result):
         self.history.extend([{"role": "user", "content": text},

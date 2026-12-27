@@ -230,8 +230,9 @@ DuckPlan per line from an external producer, never re-reading a snapshot.
 the second exercises the dispatcher using fixed actions. Close the viewer to
 exit. Default time scale 1 uses illustrative nominal times.
 
-The model's standing camera faces local -X; positive yaw is left and positive
-pitch is up (checked on the Pollen XML). Later, replace the preview with a real
+Pollen locomotion defines forward as body **+X**, not the exported camera's
+view direction. Positive yaw is left and positive pitch is up in Pollen's
+`infer_policy.py` keyboard convention. Later, replace the preview with a real
 MuJoCo physics/policy controller while preserving `execute(action, cancel)`
 and `stop()`. Standing/sitting are not added to the agreed JSON contract.
 
@@ -245,3 +246,25 @@ These tests skip if the environment variable or MuJoCo is absent. CI does not
 download third-party model assets. The viewer, live ASR/LLM and real physics
 still require separate validation; the headless adapter tests do not establish
 locomotion accuracy or stability.
+
+### Troubleshooting: viewer stays still after `--text`
+
+A `PlannerUnavailable` event means the command did not reach the dispatcher:
+`understood: false, actions: []` is an intentional fail-closed result. Check Ollama
+in PowerShell before attempting a live demo:
+
+```powershell
+ollama --version
+ollama list
+Invoke-RestMethod http://127.0.0.1:11434/api/tags
+# If the configured model is missing:
+ollama pull qwen2.5:3b
+# In a separate terminal, start the server if it is not already running:
+ollama serve
+# Quick English test to isolate terminal Unicode issues:
+& $python pollen_demo.py --text 'walk forward 0.2 meters then turn left' --ollama-host http://127.0.0.1:11434
+```
+
+Use `--adapter-demo` without Ollama to test the model movement independently.
+If Vietnamese appears as literal question marks in the terminal, retype the
+command in an editor/PowerShell with UTF-8, or test in English first.

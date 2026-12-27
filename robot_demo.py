@@ -12,7 +12,7 @@ from concurrent.futures import Future
 from pathlib import Path
 
 from dispatcher import Dispatcher, MockController
-from planner import MODEL, Planner, no_action
+from planner import MODEL, Planner, PlannerUnavailable, no_action
 from validate_plan import validate_plan
 
 
@@ -133,6 +133,9 @@ class CommandSession:
             started = time.monotonic()
             try:
                 plan = validate_plan(self.planner.plan(command))
+            except PlannerUnavailable as exc:
+                plan = no_action(str(exc))
+                self._event('planner_error', error=type(exc).__name__, detail=str(exc))
             except Exception as exc:
                 plan = no_action('Planner error; no action.')
                 self._event('planner_error', error=type(exc).__name__)

@@ -149,5 +149,23 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['actions'], [])
 
 
+class PlannerDiagnosticsTests(unittest.TestCase):
+    def test_connection_error_reports_local_server(self):
+        chat = Mock(side_effect=ConnectionError("private endpoint"))
+        with self.assertRaisesRegex(PlannerUnavailable, "Cannot connect to Ollama") as ctx:
+            Planner(chat=chat).plan("walk")
+        self.assertNotIn("private endpoint", str(ctx.exception))
+
+    def test_missing_model_reports_pull(self):
+        class MissingModel(Exception):
+            status_code = 404
+        with self.assertRaisesRegex(PlannerUnavailable, "ollama list"):
+            Planner(chat=Mock(side_effect=MissingModel("private details"))).plan("walk")
+
+    def test_timeout_reports_timeout(self):
+        with self.assertRaisesRegex(PlannerUnavailable, "timed out"):
+            Planner(chat=Mock(side_effect=TimeoutError())).plan("walk")
+
+
 if __name__ == "__main__":
     unittest.main()
