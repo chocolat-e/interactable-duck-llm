@@ -268,3 +268,9 @@ ollama serve
 Use `--adapter-demo` without Ollama to test the model movement independently.
 If Vietnamese appears as literal question marks in the terminal, retype the
 command in an editor/PowerShell with UTF-8, or test in English first.
+
+For one-shot `--text` commands, the terminal now reports `Planning command
+with Ollama` before opening the viewer. A validated plan must be ready first;
+the motion worker starts only after the viewer's initial frame has synced.
+If the viewer closes early, the preview cancels and returns a failure status.
+Once a plan finishes successfully, the viewer stays open until you close it.

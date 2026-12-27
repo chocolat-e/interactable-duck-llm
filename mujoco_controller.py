@@ -167,7 +167,7 @@ class MujocoController:
             with self._lock:
                 self._running = False
 
-    def show(self, done):
+    def show(self, done, ready=None):
         """Main-thread passive viewer with independent MjData for visual sync."""
         import mujoco.viewer
 
@@ -175,6 +175,10 @@ class MujocoController:
         display.qpos[:] = self.snapshot()
         self.mj.mj_forward(self.model, display)
         with mujoco.viewer.launch_passive(self.model, display) as viewer:
+            # Paint the initial pose before letting the action worker move it.
+            viewer.sync()
+            if ready is not None and viewer.is_running() and not done.is_set():
+                ready.set()
             while viewer.is_running() and not done.is_set():
                 pose = self.snapshot()
                 with viewer.lock():

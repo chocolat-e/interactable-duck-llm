@@ -37,10 +37,15 @@ def adapter_demo(controller, headless):
     print('ADAPTER ONLY: fixed commands; dispatcher and LLM are not exercised.', file=sys.stderr)
     cancel = threading.Event()
     finished = threading.Event()
+    ready = threading.Event()
     status = [1]
 
     def run():
         try:
+            if not headless:
+                while not ready.wait(.05):
+                    if cancel.is_set():
+                        return
             for action in DEMO_PLAN['actions']:
                 if cancel.is_set() or not controller.execute(action, cancel):
                     return
@@ -60,7 +65,7 @@ def adapter_demo(controller, headless):
         worker = threading.Thread(target=run, daemon=True, name='adapter-only-demo')
         worker.start()
         try:
-            controller.show(cancel)
+            controller.show(cancel, ready)
         finally:
             cancel.set()
             controller.stop()
@@ -103,21 +108,55 @@ def main(argv=None):
         return adapter_demo(controller, a.headless)
     try:
         from dispatcher import Dispatcher
-        from planner import Planner
-        from robot_demo import CommandSession, EventSink, show_result
+        from planner import Planner, PlannerUnavailable, no_action
+        from robot_demo import CommandSession, EventSink, show_result, parse_command, normalize, STOP
         from validate_plan import strict_loads, validate_plan
     except ImportError as exc:
         p.exit(1, f'Install requirements-llm.txt for full pipeline: {exc}\n')
     sink = EventSink(a.log_file)
+    prepared = None
+    if a.text is not None:
+        # Single text commands are planned synchronously BEFORE opening the viewer.
+        # This also prevents viewer closure from discarding an in-flight LLM request.
+        print('Planning command with Ollama, please wait...', file=sys.stderr, flush=True)
+        started = time.monotonic()
+        command = parse_command(a.text, a.wake_word)
+        try:
+            if command is None:
+                prepared = no_action('No command or wake phrase.')
+            elif normalize(command) in STOP:
+                prepared = {'understood': True, 'reply': 'Stopping.', 'actions': [{'type': 'stop'}]}
+            else:
+                prepared = validate_plan(Planner(model=a.llm_model, host=a.ollama_host).plan(command))
+        except PlannerUnavailable as exc:
+            prepared = no_action(str(exc))
+            sink({'event': 'planner_error', 'error': type(exc).__name__, 'detail': str(exc)})
+        except (ValueError, RuntimeError) as exc:
+            prepared = no_action('Planner error; no action.')
+            sink({'event': 'planner_error', 'error': type(exc).__name__})
+        sink({'event': 'plan_ready', 'plan': prepared, 'asr_ms': None,
+              'llm_ms': round((time.monotonic()-started)*1000, 1)})
+        if not prepared['understood']:
+            print(json.dumps({'plan': prepared}, ensure_ascii=True), flush=True)
+            return 1
+        print('Plan ready; starting preview.', file=sys.stderr, flush=True)
     dispatcher = Dispatcher(controller, emit=sink)
     done = threading.Event()
+    ready = threading.Event()
+    finished = threading.Event()
     outcome = [0]
     session = None
-    if a.text is not None or a.interactive or a.mic or a.file:
+    if a.interactive or a.mic or a.file:
         session = CommandSession(Planner(model=a.llm_model, host=a.ollama_host), dispatcher, a.wake_word, sink)
 
     def run_commands():
         try:
+            if not a.headless:
+                while not ready.wait(.05):
+                    if done.is_set():
+                        return
+                if done.is_set():
+                    return
             if a.demo:
                 outcome[0] = run_plan(dispatcher, DEMO_PLAN)
             elif a.plan:
@@ -137,7 +176,7 @@ def main(argv=None):
                 if not dispatcher.wait_idle(600):
                     outcome[0] = 1
             elif a.text is not None:
-                outcome[0] = 0 if show_result(session.submit(a.text), True) else 1
+                outcome[0] = run_plan(dispatcher, prepared)
             elif a.interactive:
                 print('Enter voice-like text commands; type quit to exit.', file=sys.stderr)
                 while not done.is_set():
@@ -168,6 +207,7 @@ def main(argv=None):
             outcome[0] = 1
             dispatcher.stop()
         finally:
+            finished.set()
             if a.headless or a.interactive or a.mic or outcome[0]:
                 done.set()
             elif not a.stdin:
@@ -180,7 +220,10 @@ def main(argv=None):
         else:
             worker = threading.Thread(target=run_commands, name='preview-input', daemon=True)
             worker.start()
-            controller.show(done)
+            controller.show(done, ready)
+            if not finished.is_set() and (a.text is not None or a.demo or a.plan or a.file):
+                print('Viewer closed before command finished; cancelling motion.', file=sys.stderr, flush=True)
+                return 1
         return outcome[0]
     except KeyboardInterrupt:
         return 130
