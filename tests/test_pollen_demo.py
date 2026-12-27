@@ -73,7 +73,7 @@ def fake_speech(result):
 
 class VoicePipelineTests(unittest.TestCase):
     @patch('pollen_demo.MujocoController')
-    @patch('planner.Planner')
+    @patch('voice_guard.GuardedPlanner')
     def test_one_voice_command_validates_dispatches_and_reports(self, planner, controller):
         speech = fake_speech({'text': 'Vịt ơi, đi thẳng 0.2 mét', 'latency_s': .4})
         planner.return_value.plan.return_value = PLAN
@@ -91,7 +91,7 @@ class VoicePipelineTests(unittest.TestCase):
         self.assertIn('"status": "completed"', out.getvalue())
 
     @patch('pollen_demo.MujocoController')
-    @patch('planner.Planner')
+    @patch('voice_guard.GuardedPlanner')
     def test_silent_mic_never_calls_llm_or_moves(self, planner, controller):
         speech = fake_speech(None)
         out = io.StringIO()
@@ -104,7 +104,7 @@ class VoicePipelineTests(unittest.TestCase):
         controller.return_value.execute.assert_not_called()
 
     @patch('pollen_demo.MujocoController')
-    @patch('planner.Planner')
+    @patch('voice_guard.GuardedPlanner')
     def test_file_transcript_has_same_action_path(self, planner, controller):
         speech = fake_speech({'text': 'walk forward 0.2 meters', 'latency_s': .2})
         planner.return_value.plan.return_value = PLAN
@@ -117,7 +117,7 @@ class VoicePipelineTests(unittest.TestCase):
         planner.return_value.plan.assert_called_once_with('walk forward 0.2 meters')
 
     @patch('pollen_demo.MujocoController')
-    @patch('planner.Planner')
+    @patch('voice_guard.GuardedPlanner')
     def test_continuous_mic_routes_recognized_command(self, planner, controller):
         speech = fake_speech(None)
         completed = threading.Event()

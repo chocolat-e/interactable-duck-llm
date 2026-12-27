@@ -1,0 +1,48 @@
+import json
+import unittest
+from unittest.mock import Mock
+
+from voice_guard import GuardedPlanner, reference_actions
+
+
+class VoiceGuardTests(unittest.TestCase):
+    def test_cm_and_compound(self):
+        self.assertEqual(reference_actions('thẳng 20cm, rẽ phải'), [
+            {'type':'walk','direction':'forward','distance_m':.2},
+            {'type':'turn','direction':'right','degrees':90}])
+        self.assertEqual(reference_actions('đi thẳng hai mươi centimet rồi quay trái')[0]['distance_m'], .2)
+        self.assertEqual(reference_actions('walk forward 0.2 meters then turn left')[1]['direction'], 'left')
+
+    def test_repetitions_and_sign(self):
+        self.assertEqual(reference_actions('quay phải bốn lần'), [{'type':'turn','direction':'right','degrees':90}]*4)
+        self.assertEqual(reference_actions('nhìn sang phải'), [{'type':'look','yaw_deg':-20,'pitch_deg':0}])
+        self.assertIsNone(reference_actions('quay trái 13 lần'))
+        self.assertIsNone(reference_actions('đi thẳng 0 m'))
+
+    def test_garbled_actual_examples_reject_before_llm(self):
+        chat = Mock()
+        planner = GuardedPlanner(chat=chat)
+        for text in ('Thôi chạy 4 lần.', 'Đi thẳng hơn 1 xung quanh niết, rẽ phải đi thẳng.'):
+            result = planner.plan(text)
+            self.assertFalse(result['understood'])
+            self.assertEqual(result['actions'], [])
+        chat.assert_not_called()
+
+    def test_corrects_inconsistent_plan_and_history(self):
+        chat = Mock(return_value={'message':{'content':json.dumps({'understood':True,'reply':'I turn four times','actions':[{'type':'turn','direction':'left','degrees':90}]})}})
+        events = []
+        planner = GuardedPlanner(chat=chat, emit=events.append)
+        result = planner.plan('quay phải 4 lần')
+        self.assertEqual(result['actions'], [{'type':'turn','direction':'right','degrees':90}]*4)
+        self.assertEqual(events[-1]['event'], 'guard_corrected')
+        self.assertEqual(planner.plan('làm lại')['actions'], result['actions'])
+        self.assertEqual(chat.call_count, 1)
+
+    def test_never_accepts_partial_unknown_or_stop_mid_plan(self):
+        self.assertIsNone(reference_actions('đi thẳng rồi bay'))
+        self.assertIsNone(reference_actions('dừng lại rồi đi thẳng'))
+        self.assertIsNone(reference_actions('đi thẳng hoặc lùi'))
+
+
+if __name__ == '__main__':
+    unittest.main()

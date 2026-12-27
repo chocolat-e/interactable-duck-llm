@@ -108,6 +108,7 @@ def main(argv=None):
     p.add_argument('--headless', action='store_true', help='run without viewer, for automated tests')
     p.add_argument('--time-scale', type=float, default=1., help='animation speed multiplier; 0 only for headless tests')
     p.add_argument('--wake-word', action='store_true')
+    p.add_argument('--guarded', action='store_true', help='apply the conservative voice semantic guard to text/interactive input too')
     p.add_argument('--llm-model', default=os.getenv('DUCK_LLM_MODEL', 'qwen2.5:3b'))
     p.add_argument('--ollama-host', default=os.getenv('OLLAMA_HOST', 'http://127.0.0.1:11434'))
     p.add_argument('--model', default='small', help='Whisper model (use phowhisper-small when available)')
@@ -133,11 +134,17 @@ def main(argv=None):
     try:
         from dispatcher import Dispatcher
         from planner import Planner, PlannerUnavailable, no_action
+        from voice_guard import GuardedPlanner
         from robot_demo import CommandSession, EventSink, parse_command, normalize, STOP
         from validate_plan import strict_loads, validate_plan
     except ImportError as exc:
         p.exit(1, f'Install requirements-llm.txt for full pipeline: {exc}\n')
     sink = EventSink(a.log_file)
+    def make_planner():
+        kwargs = {'model':a.llm_model, 'host':a.ollama_host}
+        if a.mic or a.voice_once or a.file or a.guarded:
+            return GuardedPlanner(**kwargs, emit=sink)
+        return Planner(**kwargs)
     ear = None
     text_input = a.text
     asr_ms = None
@@ -180,7 +187,7 @@ def main(argv=None):
             elif normalize(command) in STOP:
                 prepared = {'understood': True, 'reply': 'Stopping.', 'actions': [{'type': 'stop'}]}
             else:
-                prepared = validate_plan(Planner(model=a.llm_model, host=a.ollama_host).plan(command))
+                prepared = validate_plan(make_planner().plan(command))
         except PlannerUnavailable as exc:
             prepared = no_action(str(exc))
             sink({'event': 'planner_error', 'error': type(exc).__name__, 'detail': str(exc)})
@@ -200,7 +207,7 @@ def main(argv=None):
     outcome = [0]
     session = None
     if a.interactive or a.mic:
-        session = CommandSession(Planner(model=a.llm_model, host=a.ollama_host), dispatcher, a.wake_word, sink)
+        session = CommandSession(make_planner(), dispatcher, a.wake_word, sink)
 
     def run_commands():
         try:

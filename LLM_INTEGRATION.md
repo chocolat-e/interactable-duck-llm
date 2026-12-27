@@ -312,3 +312,27 @@ model. Continuous mode uses bounded microphone waits and a separate planner
 worker so an exact stop command can cancel active motion and stale LLM output
 after recognition. This remains a kinematic simulation; the real microphone
 and live ASR still need testing on the user's machine.
+
+### Guarded speech semantics
+
+Voice input (`--voice-once`, `--mic`, and `--file`) checks the transcript
+against a conservative grammar of explicit Vietnamese and English motion
+commands before requesting an Ollama plan. It verifies the full sequence,
+directions, numeric units and repeat counts. If the Ollama actions disagree
+with a recognized command, the guard substitutes the validated reference
+actions and generates a reply from the actual actions. Unrecognized or
+ambiguous clauses reject the entire command rather than guessing.
+
+Events: `guard_verified` (matching plan), `guard_corrected` (reference
+used), `guard_rejected` (no motion). The same check can be tested without
+a microphone:
+
+```powershell
+& $python pollen_demo.py --text "Turn right 4 times" --guarded --headless --time-scale 0
+& $python pollen_demo.py --voice-once --lang vi
+```
+
+This guard is intentionally strict: some natural paraphrases will need to
+be repeated in more explicit language. It cannot recover the original
+speech when Whisper produces a different but valid command. Ollama must
+still be available for matched commands; its latency is not eliminated.
