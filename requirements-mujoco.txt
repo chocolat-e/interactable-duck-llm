@@ -1,0 +1,4 @@
+# Install in the same Python 3.12 environment as requirements-llm.txt.
+# Tested against Pollen's existing MuJoCo 4.1.0 environment.
+mujoco>=3.3,<5
+numpy>=1.26

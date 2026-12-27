@@ -160,3 +160,88 @@ different. ASR timings in the audio benchmark include file transcription;
 they do not include human speaking or microphone capture. Reports may contain
 transcripts, so keep them private. No live measurements are claimed until the
 benchmark is actually run with the models installed.
+
+## 7. Preview on the actual Pollen MicroDuck MJCF
+
+`mujoco_controller.py` implements the `Controller` protocol against Pollen's
+local `scene_walk.xml`. It uses the `STAND` keyframe, named free joint and head
+joints. The Pollen model and meshes are **not** copied into this repository.
+It is a **kinematic animation** (`mj_forward`, no `mj_step`): forward/backward
+translate the root along its heading, turn rotates its quaternion (including
+360-degree turns), look sets head yaw/pitch with model limits, and wait/stop
+hold the displayed pose. Illustrative leg swing is not a walking gait. There
+are no contact, balance, torque, collision or policy performance guarantees.
+
+### Run immediately with an existing Pollen virtual environment (Windows)
+
+From the `tma` checkout of this repository in PowerShell, set your Pollen repo
+root and its existing Python interpreter. Adjust the example root as needed.
+
+```powershell
+$pollen = 'D:\microduck_rl-develop\microduck_rl-develop'
+$python = "$pollen\.venv\Scripts\python.exe"
+$env:POLLEN_MODEL_XML = "$pollen\src\mjlab_microduck\robot\microduck\scene_walk.xml"
+
+# Real MJCF animation of a fixed 7-action sequence; no LLM, no JSON dependencies
+& $python pollen_demo.py --adapter-demo
+
+# Headless smoke test (same actual MJCF, no rendering)
+& $python pollen_demo.py --adapter-demo --headless --time-scale 0
+```
+
+The adapter-only demo deliberately bypasses the dispatcher and LLM. It is
+useful when only the existing MuJoCo virtual environment is installed.
+
+### Connect the complete pipeline
+
+Install the extra dependencies in the same Python environment (or use a
+separate Python 3.12 venv with MuJoCo installed). For an existing uv-created
+environment without `pip`:
+
+```powershell
+uv pip install --python $python -r requirements-llm.txt
+# For live microphone/audio only, also install the speech dependencies:
+uv pip install --python $python -r requirements.txt
+
+# Real model + validated dispatcher, no inference needed
+& $python pollen_demo.py --demo
+
+# Load teammate's actual action JSON file (no inference needed)
+& $python pollen_demo.py --plan examples/action.json
+
+# Direct live Ollama text command
+& $python pollen_demo.py --text 'nhìn sang trái rồi đi thẳng 0.2 mét'
+
+# Continuous live speech -> LLM -> JSON -> dispatcher -> Pollen preview
+& $python pollen_demo.py --mic --wake-word
+
+# Optional text REPL, issue stop while an action is running
+& $python pollen_demo.py --interactive
+
+# Headless actual model integration smoke test
+& $python pollen_demo.py --demo --headless --time-scale 0
+```
+
+Use `--xml <path>` instead of the environment variable if preferred. In a
+fresh environment, install `requirements-mujoco.txt` as well. Set up Ollama
+and PhoWhisper as above for live inference. `--stdin` accepts one validated
+DuckPlan per line from an external producer, never re-reading a snapshot.
+`--adapter-demo` and `--demo` are distinct: the first requires only MuJoCo;
+the second exercises the dispatcher using fixed actions. Close the viewer to
+exit. Default time scale 1 uses illustrative nominal times.
+
+The model's standing camera faces local -X; positive yaw is left and positive
+pitch is up (checked on the Pollen XML). Later, replace the preview with a real
+MuJoCo physics/policy controller while preserving `execute(action, cancel)`
+and `stop()`. Standing/sitting are not added to the agreed JSON contract.
+
+Opt-in real-model tests (five geometry, orientation and cancellation tests):
+
+```powershell
+& $python -m unittest discover -s tests -p test_mujoco_controller.py -v
+```
+
+These tests skip if the environment variable or MuJoCo is absent. CI does not
+download third-party model assets. The viewer, live ASR/LLM and real physics
+still require separate validation; the headless adapter tests do not establish
+locomotion accuracy or stability.
