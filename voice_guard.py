@@ -14,7 +14,7 @@ from validate_plan import validate_plan, strict_loads
 
 
 N = r'(\d+(?:\.\d+)?)'
-METRES = r'(m|mét|met|meters?|metres?|cm|centimet(?:re|er)?s?|centimét|xăng ti mét|xen-ti-mét|xen ti mét|xăng-ti-mét)'
+METRES = r'(m|mét|met|meters?|metres?|cm|centimet(?:re|er)?s?|centimét|xăngtimét|xentimét|xăng ti mét|xen-ti-mét|xen ti mét|xăng-ti-mét)'
 SECONDS = r'(?:s|giây|giay|seconds?)'
 DEGREES = r'(?:°|độ|do|degrees?)'
 NUMBERS = {'không':0, 'một':1, 'hai':2, 'ba':3, 'bốn':4, 'tư':4, 'năm':5,
@@ -176,6 +176,21 @@ def grounded_reply(actions, english=False):
     return '; '.join(parts)+'.'
 
 
+def repair_asr_turn(text):
+    """Repair a known Vietnamese homophone only after a complete distance command."""
+    match = re.fullmatch(r'(.+?)[ ,;]+dễ (phải|trái)', normalize(text))
+    if not match:
+        return None
+    prefix, direction = match.groups()
+    if not re.search(rf'\b{N}\s*{METRES}$', prefix):
+        return None
+    actions = reference_actions(prefix)
+    if (not actions or len(actions) != 1 or actions[0]['type'] != 'walk'
+            or 'distance_m' not in actions[0]):
+        return None
+    return f'{prefix}, rẽ {direction}'
+
+
 class GuardedPlanner(Planner):
     """Use Qwen for recognized speech, but enforce the exact grounded semantics."""
 
@@ -200,6 +215,13 @@ class GuardedPlanner(Planner):
                 return self._remember(text, validate_plan({'understood':True,'reply':grounded_reply(previous['actions'],text.isascii()),'actions':previous['actions']}))
             return self._remember(text,no_action('Chưa có lệnh trước hợp lệ.'))
         expected = reference_actions(text)
+        if expected is None:
+            repaired = repair_asr_turn(text)
+            if repaired is not None:
+                expected = reference_actions(repaired)
+                if expected is not None:
+                    text = repaired
+                    self._event('guard_asr_corrected', reason='known turn homophone after explicit walk distance')
         if expected is None:
             self._event('guard_rejected', reason='unsupported or ambiguous transcript')
             return self._remember(text,no_action('Không hiểu rõ hoặc không hỗ trợ. Hãy nói lại lệnh cụ thể.'))

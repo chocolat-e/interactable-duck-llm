@@ -307,7 +307,8 @@ Status in the terminal shows speech detection, recognition, `Heard: ...`,
 the validated DuckPlan and execution events with ASR/LLM timings. Raw
 transcripts are displayed in the console only, not saved to the event log.
 One-shot silence, empty ASR output or an unsupported plan never moves the
-model. Continuous mode uses bounded microphone waits and a separate planner
+model. A rejected one-shot microphone command opens a stationary viewer
+(unless headless); close it to exit or use `--mic` for continuous retries. Continuous mode uses bounded microphone waits and a separate planner
 worker so an exact stop command can cancel active motion and stale LLM output
 after recognition. This remains a kinematic simulation; the real microphone
 and live ASR still need testing on the user's machine.
@@ -323,7 +324,10 @@ actions and generates a reply from the actual actions. Unrecognized or
 ambiguous clauses reject the entire command rather than guessing.
 
 Events: `guard_verified` (matching plan), `guard_corrected` (reference
-used), `guard_rejected` (no motion). The same check can be tested without
+used), `guard_rejected` (no motion). The guard also accepts compact Vietnamese
+centimetre spelling (`xăngtimét`, `xentimét`) and logs `guard_asr_corrected`
+when repairing the specific homophone `dễ phải/trái` following a complete
+explicit walk-distance command. Other ambiguous phrases remain rejected. The same check can be tested without
 a microphone:
 
 ```powershell

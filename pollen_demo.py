@@ -209,6 +209,17 @@ def main(argv=None):
               'llm_ms': round((time.monotonic()-started)*1000, 1)})
         if not prepared['understood']:
             print(json.dumps({'plan': prepared}, ensure_ascii=True), flush=True)
+            if a.voice_once and not a.headless:
+                # Show the stationary preview even when a spoken command is rejected.
+                # A rejected command never enters the dispatcher.
+                print('No motion planned. Close the viewer to exit, or use --mic to retry continuously.',
+                      file=sys.stderr, flush=True)
+                try:
+                    controller.show(threading.Event(), threading.Event())
+                except KeyboardInterrupt:
+                    return 130
+                finally:
+                    controller.stop()
             return 1
         print('Plan ready; starting preview.', file=sys.stderr, flush=True)
     dispatcher = Dispatcher(controller, emit=sink)

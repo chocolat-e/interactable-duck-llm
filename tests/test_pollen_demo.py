@@ -108,6 +108,17 @@ class VoicePipelineTests(unittest.TestCase):
 
     @patch('pollen_demo.MujocoController')
     @patch('voice_guard.GuardedPlanner')
+    def test_rejected_voice_still_opens_stationary_viewer(self, planner, controller):
+        speech = fake_speech({'text': 'unknown command', 'latency_s': .4})
+        planner.return_value.plan.return_value = {'understood':False, 'reply':'Repeat', 'actions':[]}
+        with patch.dict(sys.modules, {'speech': speech}), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rc = pollen_demo.main(['--xml','unused.xml','--voice-once'])
+        self.assertEqual(rc, 1)
+        controller.return_value.show.assert_called_once()
+        controller.return_value.execute.assert_not_called()
+
+    @patch('pollen_demo.MujocoController')
+    @patch('voice_guard.GuardedPlanner')
     def test_file_transcript_has_same_action_path(self, planner, controller):
         speech = fake_speech({'text': 'walk forward 0.2 meters', 'latency_s': .2})
         planner.return_value.plan.return_value = PLAN

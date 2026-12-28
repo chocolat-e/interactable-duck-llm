@@ -13,6 +13,23 @@ class VoiceGuardTests(unittest.TestCase):
         self.assertEqual(reference_actions('đi thẳng hai mươi centimet rồi quay trái')[0]['distance_m'], .2)
         self.assertEqual(reference_actions('walk forward 0.2 meters then turn left')[1]['direction'], 'left')
 
+    def test_known_asr_homophone_after_explicit_distance(self):
+        expected = [
+            {'type':'walk','direction':'forward','distance_m':.2},
+            {'type':'turn','direction':'right','degrees':90},
+        ]
+        chat = Mock(return_value={'message':{'content':json.dumps({
+            'understood':True,'reply':'Walk and turn','actions':expected})}})
+        events = []
+        planner = GuardedPlanner(chat=chat, emit=events.append)
+        self.assertEqual(reference_actions('đi thẳng hai mươi xăngtimét rẽ phải'), expected)
+        self.assertEqual(planner.plan('đi thẳng hai mươi xăngtimét dễ phải.')['actions'], expected)
+        self.assertEqual(events[0]['event'], 'guard_asr_corrected')
+        for unclear in ('dễ phải', 'đi thẳng dễ phải', 'không đi thẳng 20 cm dễ phải',
+                        'đi thẳng 20 cm dễ phải rồi bay'):
+            self.assertFalse(planner.plan(unclear)['understood'])
+        self.assertEqual(chat.call_count, 1)
+
     def test_repetitions_and_sign(self):
         self.assertEqual(reference_actions('quay phải bốn lần'), [{'type':'turn','direction':'right','degrees':90}]*4)
         self.assertEqual(reference_actions('nhìn sang phải'), [{'type':'look','yaw_deg':-20,'pitch_deg':0}])
