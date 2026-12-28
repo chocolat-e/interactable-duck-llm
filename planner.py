@@ -28,6 +28,12 @@ Rules:
 - For unambiguous commands without a number, walk 0.3 m forward (0.1 m backward),
   turn 90 degrees, look 20 degrees. No guessed directions for ambiguous requests.
 - Split compound commands into ordered actions, at most 12.
+- Preserve each explicitly spoken repetition, even when the same actions repeat.
+- "đi thẳng rồi rẽ phải, lặp lại 4 lần" means four consecutive walk/turn
+  pairs (8 actions), not one walk followed by four turns.
+- "đi theo hình vuông cạnh 20 cm" means four forward 0.2 m/right 90 degree
+  pairs. If no side length is given, use 0.3 m; default turn right.
+- Reject the entire request if its expanded sequence exceeds 12 actions.
 - Commands outside allowed numeric limits must be bounded to the permitted limit;
   clearly state the actual bounded motion in reply. Do not add extra actions to
   bypass limits.

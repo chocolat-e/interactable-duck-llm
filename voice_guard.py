@@ -14,7 +14,7 @@ from validate_plan import validate_plan, strict_loads
 
 
 N = r'(\d+(?:\.\d+)?)'
-METRES = r'(m|mét|met|meters?|metres?|cm|centimet(?:re|er)?s?|centimét|xăng ti mét)'
+METRES = r'(m|mét|met|meters?|metres?|cm|centimet(?:re|er)?s?|centimét|xăng ti mét|xen-ti-mét|xen ti mét|xăng-ti-mét)'
 SECONDS = r'(?:s|giây|giay|seconds?)'
 DEGREES = r'(?:°|độ|do|degrees?)'
 NUMBERS = {'không':0, 'một':1, 'hai':2, 'ba':3, 'bốn':4, 'tư':4, 'năm':5,
@@ -39,29 +39,52 @@ def bound(value, low, high):
 
 
 def reference_actions(text):
-    """Return ordered actions only for fully matched supported utterances."""
+    """Parse only complete commands; never silently discard unknown words."""
     text = normalize(text)
-    # Split only on explicit conjunctions/punctuation, not decimal points.
-    clauses = re.split(r'\s*[,;]\s*|\s+(?:và sau đó|sau đó|rồi|and then|then|và|and)\s+', text)
+    # Strip a wake phrase at the start or between explicitly spoken commands.
+    text = re.sub(r'^(?:vịt(?: ơi)?|hey duck|duck)[ ,.!?:;]+', '', text)
+    text = re.sub(r'\s*(?:[,;.!?]\s*|\s+)(?:vịt ơi|hey duck)[ ,.!?:;]+', ', ', text)
+    square = re.fullmatch(rf'(?:đi|đi theo|đi thành|walk|walk in) (?:hình vuông|a square)(?: (?:cạnh|with sides of) {N}\s*{METRES})?(?: (?:sang|rẽ|turn) (trái|phải|left|right))?', text)
+    if square:
+        distance = float(square[1]) if square[1] else .3
+        if square[2] and square[2] not in ('m','mét','met','meter','meters','metre','metres'):
+            distance /= 100
+        if not .05 <= distance <= .8:
+            return None
+        direction = 'left' if square[3] in ('trái','left') else 'right'
+        return [a for _ in range(4) for a in (
+            {'type':'walk','direction':'forward','distance_m':round(distance,6)},
+            {'type':'turn','direction':direction,'degrees':90})]
+
+    # Explicit whole-sequence repeat, distinct from "turn right 4 times".
+    repeat = re.search(r'(?:[,;.]\s*|\s+(?:rồi |và |then )?)(?:lặp lại(?: cả chuỗi| chuỗi này)?|repeat(?: the (?:sequence|whole sequence))?)\s+(\d+)\s*(?:lần|times?)$', text)
+    count = int(repeat[1]) if repeat else 1
+    if repeat:
+        text = text[:repeat.start()].rstrip(' ,;.')
+    if not 1 <= count <= 12:
+        return None
+    clauses = re.split(r'\s*[,;!?]\s*|(?<!\d)\.\s*|\.\s+(?=\D)|\s+(?:và sau đó|sau đó|rồi|and then|then|và|and)\s+', text)
     actions = []
     for clause in clauses:
-        clause = clause.strip(' .!?')
-        # Empty separators such as "đi thẳng, rồi quay trái" are harmless.
-        clause = re.sub(r'^(?:rồi|sau đó|then)\s+', '', clause)
+        clause = re.sub(r'^(?:rồi|sau đó|then)\s+', '', clause.strip(' .!?'))
         if not clause:
             return None
-        times = 1
-        repeat = re.search(r'\s+(\d+)\s*(?:lần|times?)$', clause)
-        if repeat:
-            times = int(repeat[1]); clause = clause[:repeat.start()]
-            if not 1 <= times <= 12:
+        # ASR often leaves out punctuation, e.g. "đi thẳng rẽ phải đi thẳng".
+        # Split at explicit action starts, only when the complete pieces parse.
+        pieces = re.split(r'\s+(?=(?:đi (?:thẳng|lùi|tới|lên)|(?:quay|rẽ|ngoặt|xoay|nhìn|đợi|chờ|dừng)\b|(?:walk|go|turn|look|wait|stop)\b))', clause)
+        for piece in pieces:
+            times = 1
+            local = re.search(r'\s+(\d+)\s*(?:lần|times?)$', piece)
+            if local:
+                times = int(local[1])
+                piece = piece[:local.start()]
+            action = parse_clause(piece)
+            if action is None or not 1 <= times <= 12 or (action['type'] == 'stop' and times != 1):
                 return None
-        action = parse_clause(clause)
-        if action is None or (action['type'] == 'stop' and times != 1):
-            return None
-        actions.extend(dict(action) for _ in range(times))
-        if len(actions) > 12:
-            return None
+            actions.extend(dict(action) for _ in range(times))
+            if len(actions)*count > 12:
+                return None
+    actions = [dict(a) for _ in range(count) for a in actions]
     if not actions or any(a['type'] == 'stop' for a in actions[:-1]):
         return None
     return actions

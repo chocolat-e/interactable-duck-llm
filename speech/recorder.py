@@ -65,6 +65,18 @@ class Recorder:
                 emit("level", level=rms(block), threshold=seg.threshold, speaking=seg.speaking)
                 if not was_speaking and seg.speaking:
                     emit("start")
+                if seg.truncated:
+                    emit("truncated")
+                    # Drain the rest of this utterance until silence; never send a partial command.
+                    silent = 0
+                    deadline = time.monotonic() + self.cfg.max_record_s
+                    while silent < seg.silence_blocks and time.monotonic() < deadline:
+                        try:
+                            tail = q.get(timeout=0.5)
+                        except queue.Empty:
+                            continue
+                        silent = silent + 1 if rms(tail) <= seg.threshold else 0
+                    return None
                 if audio is not None:
                     emit("end", duration_s=round(len(audio) / self.cfg.sample_rate, 2))
                     return audio

@@ -24,6 +24,7 @@ class Segmenter:
         self.silence_blocks = max(1, cfg.silence_ms // cfg.block_ms)
         self.min_blocks = max(1, cfg.min_speech_ms // cfg.block_ms)
         self.max_blocks = int(cfg.max_record_s * 1000 / cfg.block_ms)
+        self.truncated = False
         self.reset()
 
     def reset(self):
@@ -55,8 +56,9 @@ class Segmenter:
         if not finished:
             return None
 
+        self.truncated = self.silent_run < self.silence_blocks
         audio = np.concatenate(self.frames).astype(np.float32)
         too_short = self.voiced < self.min_blocks
         self.reset()
         self.preroll.clear()
-        return None if too_short else audio
+        return None if too_short or self.truncated else audio

@@ -14,14 +14,14 @@ class SpeechConfig:
     calib_s: float = 1.0              # đo tiếng ồn nền bao lâu lúc khởi động
     threshold_ratio: float = 3.0      # to hơn ồn nền bao nhiêu lần thì tính là đang nói
     min_threshold: float = 0.006      # ngưỡng tối thiểu (tránh phòng quá yên tĩnh)
-    preroll_ms: int = 300             # giữ lại 300 ms trước khi bắt đầu nói (không mất chữ đầu)
-    silence_ms: int = 800             # im lặng 0.8 s thì coi là nói xong
+    preroll_ms: int = 450             # giữ lại 450 ms trước khi bắt đầu nói (không mất chữ đầu)
+    silence_ms: int = 1500             # im lặng 1.5 s thì coi là nói xong
     min_speech_ms: int = 250          # tiếng ngắn hơn thế này thì bỏ (tiếng gõ, tiếng ho)
-    max_record_s: float = 10.0        # câu lệnh dài tối đa 10 s
+    max_record_s: float = 25.0        # câu lệnh dài tối đa 25 s
 
     # --- Lọc nhiễu ---
     denoise: bool = True
-    denoise_strength: float = 0.8     # 0..1, càng cao lọc càng mạnh (cao quá sẽ méo tiếng)
+    denoise_strength: float = 0.5     # 0..1, càng cao lọc càng mạnh (cao quá sẽ méo tiếng)
 
     # --- Whisper ---
     # phowhisper-small = Whisper được VinAI dạy thêm tiếng Việt (nằm trong models/)
@@ -33,8 +33,8 @@ class SpeechConfig:
     beam_size: int = 5
     # Gợi ý từ vựng cho Whisper để nghe đúng các lệnh của con vịt
     initial_prompt: str = (
-        "Vịt, đi thẳng, đi lùi, rẽ trái, rẽ phải, quay lại, dừng lại, "
-        "nhảy, gật đầu, lắc đầu, nhìn trái, nhìn phải, ba bước, chín mươi độ."
+        "Từ vựng điều khiển robot: vịt ơi, đi thẳng, đi lùi, rẽ trái, rẽ phải, "
+        "quay lại, dừng lại, nhìn, đợi, lặp lại, hình vuông, mét, centimet, độ, giây, lần."
     )
     # Câu "ảo giác" Whisper hay bịa ra khi chỉ có tiếng ồn
     hallucinations: List[str] = field(default_factory=lambda: [

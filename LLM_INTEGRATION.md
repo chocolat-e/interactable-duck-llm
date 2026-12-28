@@ -278,10 +278,9 @@ Once a plan finishes successfully, the viewer stays open until you close it.
 ### Voice-to-action demo
 
 `pollen_demo.py` now provides one-shot microphone input and continuous voice
-input using the same DuckPlan contract, validator and controller. It defaults
-to the downloadable multilingual Whisper `small` model for easier setup;
-explicitly pass `--model phowhisper-small` if the local Vietnamese model has
-been prepared. The original `main.py` / `action_pipeline.py` defaults remain
+input using the same DuckPlan contract, validator and controller. For Vietnamese it now defaults to local `phowhisper-small` (see README for
+first-time conversion); `--model small` explicitly selects stock Whisper.
+English and auto language use multilingual Whisper small by default. The original `main.py` / `action_pipeline.py` defaults remain
 unchanged. To put Hugging Face downloads on a larger drive (Windows):
 
 ```powershell
@@ -336,3 +335,35 @@ This guard is intentionally strict: some natural paraphrases will need to
 be repeated in more explicit language. It cannot recover the original
 speech when Whisper produces a different but valid command. Ollama must
 still be available for matched commands; its latency is not eliminated.
+
+### Vietnamese long commands and shapes
+
+Prepare VinAI PhoWhisper-small once (see [README](README.md)); use the existing
+Pollen Python environment. For CPU, the int8 conversion is preferable.
+To keep Hugging Face downloads off C: set `HF_HOME` before downloading.
+The local model is read from `models/phowhisper-small/`; missing models
+produce a clear setup error, not a silent fallback to stock Whisper.
+`--model small` remains supported for A/B comparisons.
+
+```powershell
+$env:HF_HOME = 'D:\HuggingFace'
+& $python pollen_demo.py --voice-once --lang vi
+& $python pollen_demo.py --voice-once --lang vi --silence-ms 2000
+& $python pollen_demo.py --voice-once --lang vi --model small
+& $python pollen_demo.py --text "Walk forward 20 cm then turn right, repeat 4 times" --guarded
+```
+
+Supported speech examples:
+- Vịt ơi, đi thẳng rẽ phải.
+- Đi thẳng rồi rẽ phải, lặp lại bốn lần.
+- Đi theo hình vuông cạnh 20 cm.
+- Đi thẳng rẽ phải đi thẳng rẽ phải đi thẳng rẽ phải đi thẳng rẽ phải.
+
+The last three generate eight ordered actions. Explicit square sides must
+be 0.05–0.8 m; omitted side defaults to 0.3 m, turn right by default.
+No schema changes. The 12-action limit remains.
+The microphone now waits 1.5 s of silence and captures up to 25 s
+(configurable); a capture that hits the limit is discarded instead of
+executing a partial prefix. The longer silence window increases voice stop
+recognition latency; this is a simulation preview, not a hardware emergency stop.
+ASR-dropped segments also reject the entire transcript in Pollen.

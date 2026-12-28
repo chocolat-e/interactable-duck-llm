@@ -14,7 +14,7 @@ Nếu máy chưa có thư mục này, chuẩn bị một lần:
 2. Cài công cụ chuyển đổi (chỉ cần trên laptop): `pip install torch --index-url https://download.pytorch.org/whl/cpu` rồi `pip install transformers`
 3. Chuyển sang định dạng của faster-whisper:
 ```
-ct2-transformers-converter --model vinai/PhoWhisper-small --output_dir models/phowhisper-small --quantization float16 --copy_files tokenizer.json preprocessor_config.json
+ct2-transformers-converter --model vinai/PhoWhisper-small --output_dir models/phowhisper-small --quantization int8 --copy_files tokenizer.json preprocessor_config.json
 ```
 Lên Raspberry Pi thì chỉ cần chép thư mục `models/phowhisper-small/` sang, không cần cài torch/transformers.
 Muốn dùng Whisper gốc thì thêm `--model small` (tự tải lần đầu).
@@ -22,7 +22,7 @@ Muốn dùng Whisper gốc thì thêm `--model small` (tự tải lần đầu).
 ## Chạy thử
 ```bash
 python main.py --list-devices     # xem micro, nếu cần chọn: --mic <số>
-python main.py                    # nói lệnh, ví dụ "Vịt, đi thẳng ba bước"
+python main.py                    # nói lệnh, ví dụ "Vịt ơi, đi thẳng 20 cm"
 python main.py --once --json      # một câu, in JSON
 python main.py --file test.wav    # test bằng file ghi âm
 python main.py --model small      # so sánh với Whisper gốc (base/tiny nếu máy yếu)
@@ -54,7 +54,7 @@ text = result["text"]           # đưa vào LLM
 
 ## Chỉnh khi gặp lỗi
 - **Không bắt được tiếng / bắt cả tiếng ồn:** chỉnh `threshold_ratio` trong `config.py` (tăng nếu nhạy quá, giảm nếu không nghe thấy).
-- **Bị cắt giữa câu:** tăng `silence_ms` (ví dụ 1200).
+- **Bị cắt giữa câu:** tăng `silence_ms` (mặc định mới 1500, ví dụ 2000).
 - **Nhận sai chữ:** thử `--model large-v3-turbo` (chậm hơn), hoặc thêm từ lệnh vào `initial_prompt`.
 - **Chậm:** dùng `--model base`; có GPU NVIDIA thì tự chạy CUDA.
 - **Tiếng bị méo sau khi lọc:** giảm `denoise_strength` hoặc dùng `--no-denoise`.

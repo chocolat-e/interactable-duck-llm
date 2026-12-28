@@ -43,6 +43,25 @@ class VoiceGuardTests(unittest.TestCase):
         self.assertIsNone(reference_actions('dừng lại rồi đi thẳng'))
         self.assertIsNone(reference_actions('đi thẳng hoặc lùi'))
 
+class CompoundSpeechTests(unittest.TestCase):
+    def test_three_square_forms(self):
+        pair = [{'type':'walk','direction':'forward','distance_m':.2},
+                {'type':'turn','direction':'right','degrees':90}]
+        for text in ('Vịt ơi, đi thẳng 20 cm rẽ phải, lặp lại bốn lần',
+                     'Đi theo hình vuông cạnh 20 cm',
+                     'Walk forward 20 cm then turn right, repeat 4 times',
+                     ' '.join(['đi thẳng 20 cm rẽ phải'] * 4),
+                     ', '.join(['Vịt ơi, đi thẳng 20 cm rẽ phải'] * 4)):
+            with self.subTest(text=text):
+                self.assertEqual(reference_actions(text), pair * 4)
+
+    def test_square_defaults_and_limits(self):
+        self.assertEqual(len(reference_actions('đi theo hình vuông')), 8)
+        self.assertIsNone(reference_actions('đi theo hình vuông cạnh 2 mét'))
+        self.assertIsNone(reference_actions('đi thẳng rẽ phải, lặp lại 7 lần'))
+        self.assertIsNone(reference_actions('đi thẳng rẽ phải bay'))
+        self.assertIsNone(reference_actions('đi thẳng dừng lại, lặp lại 2 lần'))
+
 
 if __name__ == '__main__':
     unittest.main()

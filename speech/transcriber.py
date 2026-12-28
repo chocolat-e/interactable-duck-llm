@@ -38,7 +38,7 @@ def _resolve_model(name: str) -> str:
             f"Cần chấp nhận điều khoản tại https://huggingface.co/vinai/PhoWhisper-{size}, "
             f"đăng nhập (hf auth login) rồi chạy:\n"
             f"  ct2-transformers-converter --model vinai/PhoWhisper-{size} "
-            f"--output_dir models/{name.lower()} --quantization float16 "
+            f"--output_dir models/{name.lower()} --quantization int8 "
             f"--copy_files tokenizer.json preprocessor_config.json"
         )
     return str(path)
@@ -63,8 +63,9 @@ class Transcriber:
             audio.astype(np.float32),
             language=self.cfg.language,
             beam_size=self.cfg.beam_size,
-            initial_prompt=self.cfg.initial_prompt,
-            vad_filter=True,                  # bỏ đoạn im lặng bên trong
+            initial_prompt=self.cfg.initial_prompt if self.cfg.language == "vi" else None,
+            vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 1000, "speech_pad_ms": 400},
             condition_on_previous_text=False,  # giảm lặp chữ / bịa chữ
         )
         parts, dropped = [], []

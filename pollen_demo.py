@@ -36,7 +36,9 @@ def run_plan(dispatcher, plan):
 def speech_event(name, **info):
     """Human-readable microphone progress; no audio or transcript persisted."""
     messages = {'start': 'Speech detected...', 'transcribing': 'Recognizing speech...',
-                'discard': 'Sound too short; waiting for speech.'}
+                'discard': 'Sound too short; waiting for speech.',
+                'truncated': 'Recording limit reached; command discarded, please repeat.',
+                'end': f"Recorded {info.get('duration_s', '?')} seconds."}
     if name in messages:
         print(messages[name], file=sys.stderr, flush=True)
 
@@ -48,6 +50,9 @@ def report_transcript(result):
         return None
     # Console-only: the optional JSONL event log still excludes raw transcript.
     print('Heard: ' + ' '.join(text.split()), file=sys.stderr, flush=True)
+    if result.get('dropped'):
+        print('ASR discarded part of the speech; please repeat the full command.', file=sys.stderr, flush=True)
+        return None
     return text
 
 
@@ -111,7 +116,9 @@ def main(argv=None):
     p.add_argument('--guarded', action='store_true', help='apply the conservative voice semantic guard to text/interactive input too')
     p.add_argument('--llm-model', default=os.getenv('DUCK_LLM_MODEL', 'qwen2.5:3b'))
     p.add_argument('--ollama-host', default=os.getenv('OLLAMA_HOST', 'http://127.0.0.1:11434'))
-    p.add_argument('--model', default='small', help='Whisper model (use phowhisper-small when available)')
+    p.add_argument('--model', default=None, help='ASR model (default PhoWhisper-small for vi, multilingual small otherwise)')
+    p.add_argument('--silence-ms', type=int, default=1500, help='pause before ending a spoken command')
+    p.add_argument('--max-record-s', type=float, default=25, help='maximum length of spoken command')
     p.add_argument('--lang', choices=['vi', 'en', 'auto'], default='vi')
     p.add_argument('--device', type=int)
     p.add_argument('--listen-timeout', type=float, default=20.0, help='seconds to wait for speech in one-shot mode')
@@ -124,6 +131,8 @@ def main(argv=None):
         p.error('Zero time scale is only supported in headless mode')
     if not math.isfinite(a.listen_timeout) or a.listen_timeout <= 0:
         p.error('--listen-timeout must be a finite positive number')
+    if not 500 <= a.silence_ms <= 4000 or not math.isfinite(a.max_record_s) or not 5 <= a.max_record_s <= 30:
+        p.error('Use --silence-ms 500..4000 and --max-record-s 5..30')
     print('POLLEN KINEMATIC PREVIEW: NOT PHYSICS, NO PPO, NO HARDWARE.', file=sys.stderr, flush=True)
     try:
         controller = MujocoController(a.xml, a.time_scale)
@@ -152,9 +161,11 @@ def main(argv=None):
         # Load model and calibrate the microphone before opening an empty scene.
         try:
             from speech import SpeechConfig, SpeechModule
-            cfg = SpeechConfig(model_size=a.model, language=None if a.lang == 'auto' else a.lang,
-                               mic_device=a.device, denoise=not a.no_denoise)
-            print('Loading Whisper; stay quiet during microphone calibration.', file=sys.stderr, flush=True)
+            asr_model = a.model or ('phowhisper-small' if a.lang == 'vi' else 'small')
+            cfg = SpeechConfig(model_size=asr_model, language=None if a.lang == 'auto' else a.lang,
+                               mic_device=a.device, denoise=not a.no_denoise,
+                               silence_ms=a.silence_ms, max_record_s=a.max_record_s)
+            print(f'Loading ASR {asr_model}; stay quiet during microphone calibration.', file=sys.stderr, flush=True)
             ear = SpeechModule(cfg, use_mic=a.mic or a.voice_once)
             print('Speech module ready.', file=sys.stderr, flush=True)
             if a.voice_once or a.file:
