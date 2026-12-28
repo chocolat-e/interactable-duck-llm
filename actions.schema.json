@@ -51,6 +51,11 @@
           "additionalProperties": false
         },
         {
+          "properties": {"type": {"enum": ["sit", "stand"]}},
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        {
           "properties": {"type": {"const": "stop"}},
           "required": ["type"],
           "additionalProperties": false

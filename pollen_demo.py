@@ -13,6 +13,9 @@ from mujoco_controller import MujocoController
 
 
 DEMO_PLAN = {'understood': True, 'reply': 'Pollen kinematic demonstration', 'actions': [
+    {'type': 'sit'},
+    {'type': 'wait', 'duration_s': .8},
+    {'type': 'stand'},
     {'type': 'look', 'yaw_deg': 20, 'pitch_deg': 10},
     {'type': 'walk', 'direction': 'forward', 'distance_m': .2},
     {'type': 'turn', 'direction': 'left', 'degrees': 90},

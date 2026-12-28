@@ -22,6 +22,8 @@ Available actions (use ONLY these):
 - look: yaw_deg and pitch_deg, each -28..28 (positive yaw=left, pitch=up).
   The head stays there until the next look and re-centers before walking/turning.
 - wait: duration_s 0.5-10.
+- sit: lower into the sitting pose (ngồi, ngồi xuống, sit down). No other fields.
+- stand: return to standing pose (đứng, đứng lên, stand up). No other fields.
 - stop: no other fields.
 
 Rules:

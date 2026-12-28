@@ -46,6 +46,8 @@ class MockController:
             duration = action['degrees'] / 45
         elif kind == 'wait':
             duration = action['duration_s']
+        elif kind in ('sit', 'stand'):
+            duration = 1.2
         else:
             duration = 0.5
         self._record('started', action)

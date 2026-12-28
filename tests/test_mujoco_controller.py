@@ -28,6 +28,41 @@ class HeadingConventionTests(unittest.TestCase):
         robot.np.array.assert_called_once_with([1.0, 0.0, 0.0])
 
 
+class PostureFrameTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec('numpy'), 'NumPy required')
+    def test_transition_preserves_world_pose_and_clamps_hinge(self):
+        import numpy as np
+        from types import SimpleNamespace
+
+        r = object.__new__(MujocoController)
+        r.np = np
+        r.base = 0
+        r.mj = SimpleNamespace(mjtJoint=SimpleNamespace(mjJNT_HINGE=3))
+        r.model = SimpleNamespace(njnt=2, jnt_type=[0, 3],
+                                  jnt_qposadr=[0, 7], jnt_limited=[0, 1],
+                                  jnt_range=[[0, 0], [-1.0, 1.0]])
+        r.stand = np.array([0., 0., .12, 1., 0., 0., 0., 0.])
+        r.sit = np.array([0., 0., .07, 1., 0., 0., 0., 1.2])
+        start = np.array([.2, .3, .12, .70710678, 0., 0., .70710678, 0.])
+        duration, sit = r._motion({'type':'sit'}, start)
+        self.assertEqual(duration, r.POSTURE_TIME)
+        self.assertTrue(np.allclose(sit(0), start))
+        self.assertAlmostEqual(sit(.5)[2], .095)
+        seated = sit(1)
+        self.assertTrue(np.allclose(seated[:2], start[:2]))
+        self.assertTrue(np.allclose(seated[3:7], start[3:7]))
+        self.assertEqual(seated[7], 1.0)
+        _, stand = r._motion({'type':'stand'}, seated)
+        self.assertTrue(np.allclose(stand(1), start))
+        r._heading = lambda _: np.array([0., 1., 0.])
+        r._preview_stride = lambda *args: None
+        duration, travel = r._motion({'type':'walk','direction':'forward','distance_m':.18}, seated)
+        self.assertTrue(np.allclose(travel(0), seated))
+        self.assertTrue(np.allclose(travel(r.POSTURE_TIME / duration), start))
+        self.assertTrue(np.allclose(travel(1)[:3], start[:3] + [0., .18, 0.]))
+
+
+
 @unittest.skipUnless(AVAILABLE, 'Set POLLEN_MODEL_XML and install MuJoCo to test actual model')
 class PollenControllerTests(unittest.TestCase):
     @classmethod
@@ -76,6 +111,25 @@ class PollenControllerTests(unittest.TestCase):
         self.assertTrue(r.np.allclose(r._heading(frame(.25)), [0,-1,0],atol=1e-7))
         self.assertTrue(r.np.allclose(r._heading(frame(.5)), [-1,0,0],atol=1e-7))
         self.assertTrue(r.np.allclose(r._heading(frame(1)), [1,0,0],atol=1e-7))
+
+    def test_posture_after_walking_and_turning(self):
+        r = self.robot
+        self.assertIsNotNone(r.sit, 'scene_walk.xml should contain SIT')
+        r.execute({'type':'walk','direction':'forward','distance_m':.2}, self.cancel)
+        r.execute({'type':'turn','direction':'right','degrees':90}, self.cancel)
+        before = r.snapshot()
+        self.assertTrue(r.execute({'type':'sit'}, self.cancel))
+        seated = r.snapshot()
+        self.assertLess(seated[r.base+2], before[r.base+2])
+        self.assertTrue(r.np.allclose(seated[r.base:r.base+2], before[r.base:r.base+2]))
+        self.assertTrue(r.np.allclose(r._heading(seated), r._heading(before)))
+        self.assertTrue(r.execute({'type':'stand'}, self.cancel))
+        self.assertTrue(r.np.allclose(r.snapshot(), before))
+        r.execute({'type':'sit'}, self.cancel)
+        duration, frame = r._motion({'type':'walk','direction':'forward','distance_m':.2}, r.snapshot())
+        self.assertTrue(r.np.allclose(frame(r.POSTURE_TIME / duration), before))
+        self.assertTrue(r.execute({'type':'walk','direction':'forward','distance_m':.2}, self.cancel))
+        self.assertTrue(r.np.allclose(r.snapshot()[r.base:r.base+3]-before[r.base:r.base+3], [0,-.2,0], atol=1e-7))
 
     def test_wait_and_stop_freeze_pose(self):
         r = self.robot

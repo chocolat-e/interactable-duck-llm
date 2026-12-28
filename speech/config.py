@@ -34,7 +34,7 @@ class SpeechConfig:
     # Gợi ý từ vựng cho Whisper để nghe đúng các lệnh của con vịt
     initial_prompt: str = (
         "Từ vựng điều khiển robot: vịt ơi, đi thẳng, đi lùi, rẽ trái, rẽ phải, "
-        "quay lại, dừng lại, nhìn, đợi, lặp lại, hình vuông, mét, centimet, độ, giây, lần."
+        "quay lại, dừng lại, ngồi xuống, đứng lên, đứng dậy, nhìn, đợi, lặp lại, hình vuông, mét, centimet, độ, giây, lần."
     )
     # Câu "ảo giác" Whisper hay bịa ra khi chỉ có tiếng ồn
     hallucinations: List[str] = field(default_factory=lambda: [

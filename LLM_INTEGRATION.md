@@ -51,8 +51,9 @@ in continuous microphone mode). Logs go to stderr. `reply` is text for the UI;
 
 The original teammate contract is `actions.schema.json`, and `sample_plans.json`
 contains the teammate's test commands. Supported actions: `walk`, `turn`, `look`,
-`wait`, `stop`. No standing/sitting/PPO actions are added because they are not in
-the contract. The validator additionally enforces backward limits, exactly one
+`wait`, `stop`, plus the new schema extensions `sit` and `stand`. Existing
+plans remain valid; downstream controllers must implement the new actions before
+using them. PPO is not part of this preview. The validator additionally enforces backward limits, exactly one
 walk magnitude, and consistency of `understood` with `actions`. Invalid outputs
 are retried up to three times; unsafe outputs are rejected, not silently clamped.
 The model is instructed to bound explicit out-of-range requests and explain the
@@ -147,7 +148,7 @@ python benchmark.py --fixtures-only
 python benchmark.py --limit 5
 python benchmark.py --output benchmark_report.json
 
-# Real audio + LLM: provide case001.wav ... case056.wav
+# Real audio + LLM: provide case001.wav ... case061.wav
 python benchmark.py --audio-dir ./recordings --output benchmark_report.json
 ```
 
@@ -234,9 +235,10 @@ Pollen locomotion defines forward as body **+X**, not the exported camera's
 view direction. Positive yaw is left and positive pitch is up in Pollen's
 `infer_policy.py` keyboard convention. Later, replace the preview with a real
 MuJoCo physics/policy controller while preserving `execute(action, cancel)`
-and `stop()`. Standing/sitting are not added to the agreed JSON contract.
+and `stop()`. The preview uses Pollen scene keyframes SIT and STAND for the
+new posture actions, preserving planar position and heading.
 
-Opt-in real-model tests (five geometry, orientation and cancellation tests):
+Opt-in real-model tests (geometry, orientation, posture and cancellation):
 
 ```powershell
 & $python -m unittest discover -s tests -p test_mujoco_controller.py -v
@@ -394,3 +396,29 @@ only the current command and system prompt. The guard retains local plan
 history for explicit repeat commands. Logs report `planner_ms`;
 `planner_mode=guard_only` and `llm_ms=0` identify the fast mode.
 Actual ASR and end-to-end latency must be measured on the target machine.
+
+### Sitting and standing (Pollen demonstration)
+
+The DuckPlan schema adds `{"type":"sit"}` and `{"type":"stand"}`, without
+additional fields. Both Vietnamese and English are accepted by the guard,
+in regular LLM mode and in `--fast` mode. The original sample plans remain
+valid. Pollen uses the model's local SIT/STAND keyframes with 1.2-second
+smooth interpolation, keeping current x/y and heading and respecting joint
+limits. Walking or turning from a lowered pose first restores STAND.
+A missing SIT keyframe means that model cannot demonstrate sitting.
+No dynamics, balance, or hardware posture control is implemented.
+
+```powershell
+# Live stage demo (fast grammar mode)
+& $python pollen_demo.py --mic --lang vi --fast --beam-size 1
+
+# A complete preprogrammed motion demo without ASR/Ollama
+& $python pollen_demo.py --demo
+
+# Test the same sequence as a typed guarded command
+& $python pollen_demo.py --text "Sit down then wait 2 seconds then stand up" --fast
+```
+
+Suggested spoken commands: "Vịt ơi, ngồi xuống rồi đợi hai giây rồi đứng lên",
+followed by "Đi theo hình vuông cạnh hai mươi centimet". Issue the square
+as a separate command (it is a standalone macro in the strict guard).

@@ -572,5 +572,61 @@
     "id": "case056",
     "command": "Tell me the weather",
     "actions": []
+  },
+  {
+    "id": "case057",
+    "command": "Ngồi xuống",
+    "actions": [
+      {
+        "type": "sit"
+      }
+    ]
+  },
+  {
+    "id": "case058",
+    "command": "Stand up",
+    "actions": [
+      {
+        "type": "stand"
+      }
+    ]
+  },
+  {
+    "id": "case059",
+    "command": "Ngồi xuống rồi đợi 2 giây rồi đứng dậy",
+    "actions": [
+      {
+        "type": "sit"
+      },
+      {
+        "type": "wait",
+        "duration_s": 2
+      },
+      {
+        "type": "stand"
+      }
+    ]
+  },
+  {
+    "id": "case060",
+    "command": "Sit down then stand up and walk forward 20 cm",
+    "actions": [
+      {
+        "type": "sit"
+      },
+      {
+        "type": "stand"
+      },
+      {
+        "type": "walk",
+        "direction": "forward",
+        "distance_m": 0.2
+      }
+    ]
+  },
+  {
+    "id": "case061",
+    "command": "Không ngồi xuống",
+    "actions": []
   }
 ]

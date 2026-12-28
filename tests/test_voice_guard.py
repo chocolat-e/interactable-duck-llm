@@ -38,7 +38,7 @@ class VoiceGuardTests(unittest.TestCase):
         self.assertEqual(plan['actions'], reference_actions('đi theo hình vuông cạnh 20 cm'))
         self.assertEqual(events[-1]['event'], 'guard_fast_path')
         self.assertEqual(planner.plan('làm lại')['actions'], plan['actions'])
-        self.assertFalse(planner.plan('ngồi xuống')['understood'])
+        self.assertFalse(planner.plan('nhảy lên')['understood'])
         self.assertFalse(planner.plan('làm lại')['understood'])
         chat.assert_not_called()
 
@@ -76,6 +76,20 @@ class VoiceGuardTests(unittest.TestCase):
         self.assertEqual(events[-1]['event'], 'guard_corrected')
         self.assertEqual(planner.plan('làm lại')['actions'], result['actions'])
         self.assertEqual(chat.call_count, 1)
+
+    def test_posture_commands_and_sequences(self):
+        actions = [{'type':'sit'}, {'type':'wait','duration_s':2.0}, {'type':'stand'}]
+        for text in ('Vịt ơi, ngồi xuống rồi đợi hai giây rồi đứng dậy',
+                     'ngồi xuống đợi hai giây đứng lên',
+                     'sit down then wait 2 seconds then stand up'):
+            with self.subTest(text=text):
+                self.assertEqual(reference_actions(text), actions)
+                plan = GuardedPlanner(use_llm=False).plan(text)
+                self.assertEqual(plan['actions'], actions)
+                self.assertNotIn('Dừng lại', plan['reply'])
+                self.assertNotIn('Stop', plan['reply'])
+        self.assertIsNone(reference_actions('đứng bằng một chân'))
+        self.assertIsNone(reference_actions('không ngồi xuống'))
 
     def test_never_accepts_partial_unknown_or_stop_mid_plan(self):
         self.assertIsNone(reference_actions('đi thẳng rồi bay'))

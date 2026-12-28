@@ -15,6 +15,7 @@ class MujocoController:
     BACKWARD_SPEED = 0.05
     TURN_SPEED = 45.0  # illustrative degrees/sec
     LOOK_TIME = 0.6
+    POSTURE_TIME = 1.2
 
     def __init__(self, model_path, time_scale=1.0):
         import mujoco as mj
@@ -35,6 +36,8 @@ class MujocoController:
         if key < 0:
             raise ValueError('Pollen model needs a STAND keyframe')
         self.stand = self.model.key_qpos[key].copy()
+        sit_key = mj.mj_name2id(self.model, mj.mjtObj.mjOBJ_KEY, 'SIT')
+        self.sit = self.model.key_qpos[sit_key].copy() if sit_key >= 0 else None
         self.base_joint = self._joint('trunk_base_freejoint', mj.mjtJoint.mjJNT_FREE)
         self.base = int(self.model.jnt_qposadr[self.base_joint])
         self.head_yaw = self._joint('head_yaw', mj.mjtJoint.mjJNT_HINGE)
@@ -81,9 +84,44 @@ class MujocoController:
             raise ValueError('base has no planar heading')
         return forward / norm
 
+    def _posture_frame(self, start, keyframe):
+        target = keyframe.copy()
+        # The keyframes are relative to the floor, with a default origin/heading.
+        # Keep the duck's world x/y and orientation at its current location.
+        target[self.base:self.base+2] = start[self.base:self.base+2]
+        target[self.base+3:self.base+7] = start[self.base+3:self.base+7]
+        for joint in range(self.model.njnt):
+            if self.model.jnt_type[joint] == self.mj.mjtJoint.mjJNT_HINGE:
+                address = int(self.model.jnt_qposadr[joint])
+                target[address] = self._bounded(joint, target[address])
+
+        def frame(progress):
+            smooth = progress * progress * (3 - 2 * progress)
+            return start + (target - start) * smooth
+
+        return frame
+
     def _motion(self, action, start):
         """Return nominal duration and frame generator; uses validated action fields."""
         kind = action['type']
+        if kind in ('sit', 'stand'):
+            keyframe = self.sit if kind == 'sit' else self.stand
+            if keyframe is None:
+                raise ValueError('Pollen model needs a SIT keyframe for sitting')
+            return self.POSTURE_TIME, self._posture_frame(start, keyframe)
+        if kind in ('walk', 'turn') and abs(start[self.base+2] - self.stand[self.base+2]) > 1e-6:
+            # Recover a standing pose before travel, including after an interrupted sit.
+            rise = self._posture_frame(start, self.stand)
+            travel_time, travel = self._motion(action, rise(1.0))
+            total = self.POSTURE_TIME + travel_time
+
+            def frame(progress):
+                elapsed = progress * total
+                if elapsed < self.POSTURE_TIME:
+                    return rise(elapsed / self.POSTURE_TIME)
+                return travel(min(1.0, (elapsed - self.POSTURE_TIME) / travel_time))
+
+            return total, frame
         if kind == 'wait':
             return action['duration_s'], lambda progress: start.copy()
         if kind == 'look':

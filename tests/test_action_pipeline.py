@@ -31,7 +31,7 @@ class ContractTests(unittest.TestCase):
 
     def test_bad_actions(self):
         invalid = [
-            {"type": "stand"}, {"type": "walk", "direction": "left", "distance_m": .3},
+            {"type": "stand", "extra": 1}, {"type": "sit", "duration_s": 1}, {"type": "walk", "direction": "left", "distance_m": .3},
             {"type": "walk", "direction": "backward", "distance_m": .3},
             {"type": "walk", "direction": "backward", "duration_s": 7},
             {"type": "walk", "direction": "forward", "distance_m": .5, "duration_s": 4},
@@ -43,6 +43,12 @@ class ContractTests(unittest.TestCase):
         for action in invalid:
             with self.subTest(action=action), self.assertRaises(PlanError):
                 validate_plan({"understood": True, "reply": "test", "actions": [action]})
+
+    def test_posture_json_contract(self):
+        plan = {"understood": True, "reply": "sit and stand", "actions": [{"type": "sit"}, {"type": "stand"}]}
+        self.assertEqual(validate_plan(plan), plan)
+        chat = Mock(return_value=response(plan))
+        self.assertEqual(Planner(chat=chat).plan("ngồi xuống rồi đứng lên"), plan)
 
     def test_consistency_and_count(self):
         for understood, actions in [(False, [{"type": "stop"}]), (True, []), (True, [{"type": "stop"}] * 13)]:

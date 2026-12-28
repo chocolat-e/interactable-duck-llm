@@ -1,4 +1,4 @@
-"""Conservative semantic guard for the five supported duck actions.
+"""Conservative semantic guard for supported duck actions.
 
 The LLM still proposes the plan. A fully understood, bounded command has a
 deterministic reference; differing action lists are corrected explicitly.
@@ -71,7 +71,7 @@ def reference_actions(text):
             return None
         # ASR often leaves out punctuation, e.g. "đi thẳng rẽ phải đi thẳng".
         # Split at explicit action starts, only when the complete pieces parse.
-        pieces = re.split(r'\s+(?=(?:đi (?:thẳng|lùi|tới|lên)|(?:quay|rẽ|ngoặt|xoay|nhìn|đợi|chờ|dừng)\b|(?:walk|go|turn|look|wait|stop)\b))', clause)
+        pieces = re.split(r'\s+(?=(?:đi (?:thẳng|lùi|tới|lên)|(?:quay|rẽ|ngoặt|xoay|nhìn|đợi|chờ|dừng|ngồi|đứng)\b|(?:walk|go|turn|look|wait|stop|sit|stand)\b))', clause)
         for piece in pieces:
             times = 1
             local = re.search(r'\s+(\d+)\s*(?:lần|times?)$', piece)
@@ -140,6 +140,10 @@ def parse_clause(clause):
         if float(wait[1]) < .5:
             return None
         return {'type':'wait','duration_s':bound(wait[1],.5,10)}
+    if clause in ('ngồi', 'ngồi xuống', 'sit', 'sit down', 'take a seat'):
+        return {'type':'sit'}
+    if clause in ('đứng', 'đứng lên', 'đứng dậy', 'stand', 'stand up'):
+        return {'type':'stand'}
     if clause in ('dừng','dừng lại','dừng ngay','stop','stop now'):
         return {'type':'stop'}
     return None
@@ -159,6 +163,8 @@ def grounded_reply(actions, english=False):
                 parts.append(f"Look (yaw {a['yaw_deg']:g}°, pitch {a['pitch_deg']:g}°)")
             elif kind == 'wait':
                 parts.append(f"Wait {a['duration_s']:g} s")
+            elif kind in ('sit', 'stand'):
+                parts.append('Sit down' if kind == 'sit' else 'Stand up')
             else:
                 parts.append('Stop')
             continue
@@ -171,6 +177,8 @@ def grounded_reply(actions, english=False):
             parts.append(f"Nhìn (yaw {a['yaw_deg']:g}°, pitch {a['pitch_deg']:g}°)")
         elif kind == 'wait':
             parts.append(f"Đợi {a['duration_s']:g} giây")
+        elif kind in ('sit', 'stand'):
+            parts.append('Ngồi xuống' if kind == 'sit' else 'Đứng lên')
         else:
             parts.append('Dừng lại')
     return '; '.join(parts)+'.'
