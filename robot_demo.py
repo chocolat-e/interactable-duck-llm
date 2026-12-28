@@ -146,8 +146,11 @@ class CommandSession:
                     self._event('stale_plan_discarded')
                     continue
                 ticket = self.dispatcher.submit(plan, generation) if plan['understood'] else None
-                self._event('plan_ready', plan=plan, asr_ms=asr_ms,
-                            llm_ms=round((time.monotonic()-started)*1000, 1))
+                planner_ms = round((time.monotonic()-started)*1000, 1)
+                guard_only = getattr(self.planner, 'use_llm', True) is False
+                self._event('plan_ready', plan=plan, asr_ms=asr_ms, planner_ms=planner_ms,
+                            llm_ms=0.0 if guard_only else planner_ms,
+                            planner_mode='guard_only' if guard_only else 'llm')
                 future.set_result((plan, ticket))
 
     def close(self):

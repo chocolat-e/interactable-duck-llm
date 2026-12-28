@@ -114,6 +114,8 @@ def main(argv=None):
     p.add_argument('--time-scale', type=float, default=1., help='animation speed multiplier; 0 only for headless tests')
     p.add_argument('--wake-word', action='store_true')
     p.add_argument('--guarded', action='store_true', help='apply the conservative voice semantic guard to text/interactive input too')
+    p.add_argument('--fast', action='store_true', help='use validated guard actions directly, without Ollama')
+    p.add_argument('--beam-size', type=int, default=5, help='ASR decoding beam (1 is faster, 5 is default)')
     p.add_argument('--llm-model', default=os.getenv('DUCK_LLM_MODEL', 'qwen2.5:3b'))
     p.add_argument('--ollama-host', default=os.getenv('OLLAMA_HOST', 'http://127.0.0.1:11434'))
     p.add_argument('--model', default=None, help='ASR model (default PhoWhisper-small for vi, multilingual small otherwise)')
@@ -125,6 +127,10 @@ def main(argv=None):
     p.add_argument('--no-denoise', action='store_true', help='disable speech denoising for microphone troubleshooting')
     p.add_argument('--log-file', help='optional local event JSONL')
     a = p.parse_args(argv)
+    if not 1 <= a.beam_size <= 10:
+        p.error('--beam-size must be 1..10')
+    if a.fast and not (a.text is not None or a.voice_once or a.file or a.interactive or a.mic):
+        p.error('--fast requires a speech or text input mode')
     if not a.xml:
         p.error('Provide --xml pointing to Pollen scene_walk.xml, or set POLLEN_MODEL_XML')
     if a.time_scale == 0 and not a.headless:
@@ -151,9 +157,11 @@ def main(argv=None):
     sink = EventSink(a.log_file)
     def make_planner():
         kwargs = {'model':a.llm_model, 'host':a.ollama_host}
-        if a.mic or a.voice_once or a.file or a.guarded:
-            return GuardedPlanner(**kwargs, emit=sink)
+        if a.mic or a.voice_once or a.file or a.guarded or a.fast:
+            return GuardedPlanner(**kwargs, emit=sink, use_llm=not a.fast)
         return Planner(**kwargs)
+    if a.fast:
+        print('FAST MODE: validated command grammar; Ollama is bypassed.', file=sys.stderr, flush=True)
     ear = None
     text_input = a.text
     asr_ms = None
@@ -164,7 +172,7 @@ def main(argv=None):
             asr_model = a.model or ('phowhisper-small' if a.lang == 'vi' else 'small')
             cfg = SpeechConfig(model_size=asr_model, language=None if a.lang == 'auto' else a.lang,
                                mic_device=a.device, denoise=not a.no_denoise,
-                               silence_ms=a.silence_ms, max_record_s=a.max_record_s)
+                               silence_ms=a.silence_ms, max_record_s=a.max_record_s, beam_size=a.beam_size)
             print(f'Loading ASR {asr_model}; stay quiet during microphone calibration.', file=sys.stderr, flush=True)
             ear = SpeechModule(cfg, use_mic=a.mic or a.voice_once)
             print('Speech module ready.', file=sys.stderr, flush=True)
@@ -189,7 +197,7 @@ def main(argv=None):
     if a.text is not None or a.voice_once or a.file:
         # Single commands are planned synchronously BEFORE opening the viewer.
         # This also prevents viewer closure from discarding an in-flight LLM request.
-        print('Planning command with Ollama, please wait...', file=sys.stderr, flush=True)
+        print('Planning with the command guard...' if a.fast else 'Planning command with Ollama, please wait...', file=sys.stderr, flush=True)
         started = time.monotonic()
         command = parse_command(text_input, a.wake_word)
         try:
@@ -205,8 +213,10 @@ def main(argv=None):
         except (ValueError, RuntimeError) as exc:
             prepared = no_action('Planner error; no action.')
             sink({'event': 'planner_error', 'error': type(exc).__name__})
+        planner_ms = round((time.monotonic()-started)*1000, 1)
         sink({'event': 'plan_ready', 'plan': prepared, 'asr_ms': asr_ms,
-              'llm_ms': round((time.monotonic()-started)*1000, 1)})
+              'planner_ms': planner_ms, 'llm_ms': 0.0 if a.fast else planner_ms,
+              'planner_mode': 'guard_only' if a.fast else 'llm'})
         if not prepared['understood']:
             print(json.dumps({'plan': prepared}, ensure_ascii=True), flush=True)
             if a.voice_once and not a.headless:

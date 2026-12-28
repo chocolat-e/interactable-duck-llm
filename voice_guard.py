@@ -194,8 +194,11 @@ def repair_asr_turn(text):
 class GuardedPlanner(Planner):
     """Use Qwen for recognized speech, but enforce the exact grounded semantics."""
 
-    def __init__(self, *args, emit=None, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, *args, emit=None, use_llm=True, **kwargs):
+        # The guard resolves exact repeat commands itself; other accepted commands
+        # are self-contained. Avoid resending earlier plans to Ollama.
+        super().__init__(*args, include_history=False, **kwargs)
+        self.use_llm = use_llm
         self.emit = emit or (lambda e: None)
 
     def _event(self, event, **fields):
@@ -226,6 +229,9 @@ class GuardedPlanner(Planner):
             self._event('guard_rejected', reason='unsupported or ambiguous transcript')
             return self._remember(text,no_action('Không hiểu rõ hoặc không hỗ trợ. Hãy nói lại lệnh cụ thể.'))
         grounded = validate_plan({'understood':True,'reply':grounded_reply(expected,text.isascii()),'actions':expected})
+        if not self.use_llm:
+            self._event('guard_fast_path', actions=len(expected))
+            return self._remember(text, grounded)
         # Send actual text to Qwen as before. If it misses a repeat/direction/unit,
         # the guarded reference wins; connection failures still fail closed.
         result = super().plan(text)

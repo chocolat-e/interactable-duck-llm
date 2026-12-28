@@ -371,3 +371,26 @@ The microphone now waits 1.5 s of silence and captures up to 25 s
 executing a partial prefix. The longer silence window increases voice stop
 recognition latency; this is a simulation preview, not a hardware emergency stop.
 ASR-dropped segments also reject the entire transcript in Pollen.
+
+### Reduce live command latency on a CPU laptop
+
+For an explicitly opted-in demo that uses the validated command grammar
+directly, bypass Ollama with `--fast`. Unsupported commands still reject;
+this mode is not an LLM integration benchmark. Use `--beam-size 1` to test
+faster ASR decoding at a possible accuracy cost. The default beam remains 5.
+A slightly shorter pause threshold is useful for short commands, but may
+split longer spoken sequences; preserve the default 1500 ms for those.
+
+```powershell
+# Fast guarded preview: no Ollama inference.
+& $python pollen_demo.py --mic --lang vi --fast --beam-size 1 --silence-ms 1200
+
+# Full ASR -> Ollama -> JSON -> action path, with quicker ASR decoding.
+& $python pollen_demo.py --mic --lang vi --beam-size 1
+```
+
+For accepted self-contained guarded commands, the Ollama path now sends
+only the current command and system prompt. The guard retains local plan
+history for explicit repeat commands. Logs report `planner_ms`;
+`planner_mode=guard_only` and `llm_ms=0` identify the fast mode.
+Actual ASR and end-to-end latency must be measured on the target machine.

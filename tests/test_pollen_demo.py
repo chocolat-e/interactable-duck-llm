@@ -94,6 +94,22 @@ class VoicePipelineTests(unittest.TestCase):
         self.assertIn('"status": "completed"', out.getvalue())
 
     @patch('pollen_demo.MujocoController')
+    @patch('planner.Planner._chat', side_effect=AssertionError('Unexpected Ollama request'))
+    def test_fast_voice_runs_guard_and_passes_beam_setting(self, chat, controller):
+        speech = fake_speech({'text': 'đi thẳng', 'latency_s': .4})
+        controller.return_value.execute.return_value = True
+        out, err = io.StringIO(), io.StringIO()
+        with patch.dict(sys.modules, {'speech': speech}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = pollen_demo.main(['--xml','unused.xml','--voice-once','--fast','--beam-size','1','--headless','--time-scale','0'])
+        self.assertEqual(rc, 0)
+        self.assertEqual(speech.SpeechConfig.call_args.kwargs['beam_size'], 1)
+        self.assertIn('"planner_mode": "guard_only"', err.getvalue())
+        self.assertIn('"llm_ms": 0.0', err.getvalue())
+        self.assertIn('"guard_fast_path"', err.getvalue())
+        controller.return_value.execute.assert_called_once()
+        chat.assert_not_called()
+
+    @patch('pollen_demo.MujocoController')
     @patch('voice_guard.GuardedPlanner')
     def test_silent_mic_never_calls_llm_or_moves(self, planner, controller):
         speech = fake_speech(None)

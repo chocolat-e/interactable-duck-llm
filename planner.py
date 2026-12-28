@@ -55,12 +55,13 @@ def no_action(reply="Không hiểu lệnh / No supported command."):
 
 
 class Planner:
-    def __init__(self, model=None, host=None, timeout=30.0, chat=None):
+    def __init__(self, model=None, host=None, timeout=30.0, chat=None, include_history=True):
         self.model = model or os.getenv("DUCK_LLM_MODEL", MODEL)
         self.host = host or os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
         self.timeout = timeout
         self.chat = chat
         self.history = []
+        self.include_history = include_history
 
     def _chat(self, messages):
         if self.chat is None:
@@ -117,7 +118,8 @@ class Planner:
                       "actions": previous["actions"]}
             return self._remember(text, validate_plan(result))
 
-        messages = ([{"role": "system", "content": SYSTEM_PROMPT}] + self.history
+        context = self.history if self.include_history else []
+        messages = ([{"role": "system", "content": SYSTEM_PROMPT}] + context
                     + [{"role": "user", "content": text}])
         for _ in range(3):
             try:

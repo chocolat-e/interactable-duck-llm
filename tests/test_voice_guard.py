@@ -30,6 +30,28 @@ class VoiceGuardTests(unittest.TestCase):
             self.assertFalse(planner.plan(unclear)['understood'])
         self.assertEqual(chat.call_count, 1)
 
+    def test_fast_path_preserves_validated_semantics_without_ollama(self):
+        chat = Mock(side_effect=AssertionError('Ollama must not be called'))
+        events = []
+        planner = GuardedPlanner(chat=chat, emit=events.append, use_llm=False)
+        plan = planner.plan('đi theo hình vuông cạnh 20 cm')
+        self.assertEqual(plan['actions'], reference_actions('đi theo hình vuông cạnh 20 cm'))
+        self.assertEqual(events[-1]['event'], 'guard_fast_path')
+        self.assertEqual(planner.plan('làm lại')['actions'], plan['actions'])
+        self.assertFalse(planner.plan('ngồi xuống')['understood'])
+        self.assertFalse(planner.plan('làm lại')['understood'])
+        chat.assert_not_called()
+
+    def test_guarded_llm_requests_do_not_resend_previous_plans(self):
+        chat = Mock(return_value={'message':{'content':json.dumps({
+            'understood':True,'reply':'Walk','actions':[{'type':'walk','direction':'forward','distance_m':.3}]})}})
+        planner = GuardedPlanner(chat=chat)
+        planner.plan('đi thẳng')
+        planner.plan('đi thẳng')
+        self.assertEqual(len(chat.call_args.kwargs['messages']), 2)
+        self.assertEqual(planner.plan('làm lại')['actions'], reference_actions('đi thẳng'))
+        self.assertEqual(chat.call_count, 2)
+
     def test_repetitions_and_sign(self):
         self.assertEqual(reference_actions('quay phải bốn lần'), [{'type':'turn','direction':'right','degrees':90}]*4)
         self.assertEqual(reference_actions('nhìn sang phải'), [{'type':'look','yaw_deg':-20,'pitch_deg':0}])
